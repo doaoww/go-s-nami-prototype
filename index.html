@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFFBF6">
+<title>Ты с нами? — прототип</title>
+<link rel="icon" href="assets/avatar.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="stage">
+  <div class="phone" id="phone">
+    <div class="island"></div>
+    <div class="statusbar" aria-hidden="true"><span>9:41</span>
+      <span class="sb-r">
+        <svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+        <svg viewBox="0 0 26 12"><rect x="0.5" y="0.5" width="22" height="11" rx="3.5" fill="none" stroke="currentColor" opacity=".45"/><rect x="2" y="2" width="17" height="8" rx="2"/><rect x="23.5" y="4" width="2" height="4" rx="1" opacity=".45"/></svg>
+      </span></div>
+
+    <main>
+      <section class="screen" id="city" aria-label="Город"></section>
+      <section class="screen" id="map" aria-label="Карта" hidden></section>
+      <section class="screen" id="plans" aria-label="Планы" hidden></section>
+      <section class="screen" id="feed" aria-label="Лента" hidden></section>
+    </main>
+
+    <section class="push" id="profile" aria-label="Профиль"></section>
+    <section class="push" id="notifs" aria-label="Уведомления"></section>
+    <section class="push" id="detail" aria-label="Встреча"></section>
+    <div class="cta" id="cta"></div>
+
+    <div class="dock" id="dock">
+      <nav class="tabs" aria-label="Разделы">
+        <button class="tab" data-tab="city" aria-selected="true"><svg class="ic" viewBox="0 0 256 256" fill="currentColor"></svg>Город</button>
+        <button class="tab" data-tab="map" aria-selected="false"><svg class="ic" viewBox="0 0 256 256" fill="currentColor"></svg>Карта</button>
+        <button class="tab" data-tab="plans" aria-selected="false"><svg class="ic" viewBox="0 0 256 256" fill="currentColor"></svg>Планы</button>
+        <button class="tab" data-tab="feed" aria-selected="false"><svg class="ic" viewBox="0 0 256 256" fill="currentColor"></svg>Лента</button>
+      </nav>
+    </div>
+
+    <div class="scrim" id="scrim"></div>
+
+    <section class="sheet" id="filters" aria-label="Фильтры">
+      <div class="grab"></div>
+      <div class="snav"><button class="textbtn" data-act="freset" style="justify-self:start">Сбросить</button><h2>Фильтры</h2><div class="r"><button class="iconbtn" data-sheetclose aria-label="Закрыть" style="width:40px;height:40px;box-shadow:none;background:var(--fill)" id="closeF"></button></div></div>
+      <div class="sbody" id="fbody"></div>
+      <div style="padding:0 20px calc(18px + var(--safe-bottom)*.6)"><button class="btn btn-primary btn-block" id="fshow" data-act="fshow" style="min-height:50px"></button></div>
+    </section>
+
+    <section class="sheet" id="create" aria-label="Новая встреча" style="max-height:calc(100% - 20px)">
+      <div class="grab"></div>
+      <div class="snav"><button class="textbtn" data-sheetclose style="justify-self:start">Отмена</button><h2>Новая встреча</h2><div class="r"><button class="textbtn" data-act="draft" style="color:var(--label-2)">Черновик</button></div></div>
+      <div class="sbody" id="cbody"></div>
+    </section>
+
+    <section class="sheet" id="share" aria-label="Поделиться">
+      <div class="grab"></div>
+      <div class="asheet">
+        <h2 id="shTitle">Позвать друзей</h2><p id="shSub"></p>
+        <div class="share-grid" id="shGrid"></div>
+        <button class="opt cancel" data-sheetclose>Закрыть</button>
+      </div>
+    </section>
+
+    <section class="sheet" id="confirm" aria-label="Подтверждение">
+      <div class="grab"></div>
+      <div class="asheet">
+        <h2>Отменить участие?</h2><p>Место освободится для других.</p>
+        <button class="opt destructive" data-doleave>Не пойду</button>
+        <button class="opt cancel" data-sheetclose>Остаться</button>
+      </div>
+    </section>
+
+    <section class="cover" id="recap" aria-label="Recap для сторис">
+      <div class="cover-top"><button class="iconbtn" data-act="closerecap" aria-label="Закрыть" id="closeR"></button><h2>Recap для сторис</h2><span style="width:44px"></span></div>
+      <article class="story coral" id="story"></article>
+      <div class="swatches" role="group" aria-label="Цвет карточки">
+        <button data-theme="coral" aria-pressed="true" aria-label="Коралловый"><i style="background:#FA593B"></i></button>
+        <button data-theme="plum" aria-pressed="false" aria-label="Баклажановый"><i style="background:#370635"></i></button>
+        <button data-theme="butter" aria-pressed="false" aria-label="Янтарный"><i style="background:#FFD36B"></i></button>
+        <button data-theme="cream" aria-pressed="false" aria-label="Кремовый"><i style="background:#FFF6EB"></i></button>
+      </div>
+      <div class="cover-actions">
+        <button class="btn btn-primary btn-block" data-act="sharerecap" id="shareR" style="min-height:50px"></button>
+        <button class="btn btn-block" style="background:rgba(255,246,235,.14);color:#FFF6EB" data-act="savepic">Сохранить в фото</button>
+      </div>
+    </section>
+
+    <section class="welcome" id="welcome" aria-label="Приветствие">
+      <i class="blob"></i>
+      <img class="logo" src="assets/logo.svg" alt="Ты с нами?">
+      <h1 class="display">Хватит скроллить. Начни жить.</h1>
+      <p>Планы на сегодня и выходные в Алматы, и компания, с которой их реализовать.</p>
+      <div class="soc" id="wSoc"></div>
+      <div class="btns">
+        <button class="btn btn-apple btn-block" data-act="enter" style="min-height:50px" id="wApple"></button>
+        <button class="btn btn-outline btn-block" data-act="enter" style="min-height:50px">Войти по номеру телефона</button>
+      </div>
+      <small>Продолжая, ты принимаешь правила сообщества</small>
+    </section>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <div class="homebar"></div>
+  </div>
+  <div class="caption"><img src="assets/avatar.svg" alt="">Ты с нами? · кликабельный прототип v2 · демо-данные</div>
+</div>
+<script src="icons.js"></script>
+<script src="data.js"></script>
+<script>
+/* static chrome that needs icons */
+(function () {
+  const set = (el, name) => { el.innerHTML = ICONS[name]; };
+  const tabs = { city: ["sun-horizon", "sun-horizon-fill"], map: ["map-trifold", "map-trifold-fill"], plans: ["calendar-check", "calendar-check-fill"], feed: ["newspaper", "newspaper-fill"] };
+  document.querySelectorAll(".tab").forEach((b) => { const n = tabs[b.dataset.tab]; const svg = b.querySelector("svg"); svg.dataset.off = n[0]; svg.dataset.on = n[1]; svg.innerHTML = ICONS[n[0]]; });
+  document.getElementById("closeF").innerHTML = ic("x");
+  document.getElementById("closeR").innerHTML = ic("x");
+  document.getElementById("shareR").innerHTML = ic("instagram-logo") + "Поделиться в Instagram";
+  document.getElementById("wApple").innerHTML = ic("apple-logo") + "Продолжить с Apple";
+  const mk = (bg, i, label, msg) => `<button data-target="${msg}"><span class="sq">${ic(i)}</span>${label}</button>`;
+  document.getElementById("shGrid").innerHTML = mk("", "instagram-logo", "Stories", "Открываем Instagram (демо)") + mk("", "whatsapp-logo", "WhatsApp", "Открываем WhatsApp (демо)") + mk("", "paper-plane-tilt", "Telegram", "Открываем Telegram (демо)") + mk("", "link", "Ссылка", "Ссылка скопирована");
+  const people = ["alina", "artur", "zhenya", "timur"];
+  document.getElementById("wSoc").innerHTML = "";
+})();
+</script>
+<script src="app.js"></script>
+</body>
+</html>
