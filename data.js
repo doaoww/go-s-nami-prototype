@@ -1,6 +1,6 @@
 /* DEMO CONTENT. Everything here is synthetic (people, meetings, counts). Replace with real data. */
 
-const C = { coral: "#FA593B", plum: "#370635", cream: "#FFF6EB", butter: "#FFD36B", lilac: "#D3C2F6", mint: "#A8E6CF", sky: "#A6D8F7", peach: "#FFC4B3", mid: "#6B2B63" };
+const C = { coral: "#FF7456", plum: "#511A4E", cream: "#FFF6EB", butter: "#FFD36B", lilac: "#D3C2F6", mint: "#A8E6CF", sky: "#A6D8F7", peach: "#FFC4B3", mid: "#7E3F76" };
 
 /* iOS emoji are drawn by the system on iPhone/Mac. Elsewhere the fallback font is used. */
 const CATS = [
@@ -150,7 +150,7 @@ const SCENES = {
     <path d="M118 46h56q14 0 14 14v20q0 14-14 14h-28l-18 14 4-14h-14q-14 0-14-14V60q0-14 14-14z" fill="${C.plum}"/>
     <path d="M226 62h46q12 0 12 12v16q0 12-12 12h-4l4 12-16-12h-30q-12 0-12-12V74q0-12 12-12z" fill="${C.lilac}"/>
     <g fill="${C.cream}"><circle cx="128" cy="70" r="4"/><circle cx="145" cy="70" r="4"/><circle cx="162" cy="70" r="4"/></g>`,
-  events: `<rect width="400" height="260" fill="${C.plum}"/><circle cx="184" cy="134" r="88" fill="#14020F"/>
+  events: `<rect width="400" height="260" fill="${C.plum}"/><circle cx="184" cy="134" r="88" fill="#1E0A1C"/>
     <g fill="none" stroke="${C.mid}" stroke-width="2"><circle cx="184" cy="134" r="72"/><circle cx="184" cy="134" r="58"/><circle cx="184" cy="134" r="46"/></g>
     <circle cx="184" cy="134" r="32" fill="${C.coral}"/><circle cx="184" cy="134" r="5" fill="${C.cream}"/>
     <path d="M286 52l-12 78-40 36" fill="none" stroke="${C.cream}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="286" cy="52" r="14" fill="${C.lilac}"/><rect x="220" y="158" width="24" height="15" rx="4" fill="${C.butter}" transform="rotate(-42 232 166)"/>
@@ -165,10 +165,10 @@ const SCENES = {
     <path d="M92 196l22-86" stroke="${C.plum}" stroke-width="8" stroke-linecap="round"/><path d="M108 112q-2-30 18-40q10 26-6 44z" fill="${C.lilac}"/>`,
   city: `<rect width="400" height="260" fill="${C.plum}"/>
     <circle cx="330" cy="150" r="74" fill="${C.coral}"/>
-    <path d="M-10 190l60-52 46 34 70-80 74 70 52-44 78 74 40 20v60H-10z" fill="#5A1F55"/>
-    <path d="M-10 230l80-30 70 18 80-24 90 30 90-14v60H-10z" fill="#240422"/>
-    <g fill="#14020F" transform="translate(48 0)"><path d="M300 36h6l3 70 10 90h-32l10-90z"/><rect x="291" y="94" width="24" height="12" rx="6"/><path d="M303 12v26" stroke="#14020F" stroke-width="3"/></g>
-    <g fill="#14020F"><rect x="18" y="206" width="22" height="40"/><rect x="48" y="196" width="18" height="50"/><rect x="74" y="210" width="26" height="36"/><rect x="340" y="200" width="22" height="46"/><rect x="368" y="212" width="30" height="34"/></g>
+    <path d="M-10 190l60-52 46 34 70-80 74 70 52-44 78 74 40 20v60H-10z" fill="#6E3569"/>
+    <path d="M-10 230l80-30 70 18 80-24 90 30 90-14v60H-10z" fill="#3A1238"/>
+    <g fill="#1E0A1C" transform="translate(48 0)"><path d="M300 36h6l3 70 10 90h-32l10-90z"/><rect x="291" y="94" width="24" height="12" rx="6"/><path d="M303 12v26" stroke="#1E0A1C" stroke-width="3"/></g>
+    <g fill="#1E0A1C"><rect x="18" y="206" width="22" height="40"/><rect x="48" y="196" width="18" height="50"/><rect x="74" y="210" width="26" height="36"/><rect x="340" y="200" width="22" height="46"/><rect x="368" y="212" width="30" height="34"/></g>
     <g fill="${C.butter}" opacity=".9"><rect x="22" y="212" width="4" height="4"/><rect x="30" y="224" width="4" height="4"/><rect x="52" y="204" width="4" height="4"/><rect x="80" y="218" width="4" height="4"/><rect x="346" y="208" width="4" height="4"/><rect x="376" y="220" width="4" height="4"/></g>`,
 };
 const sceneSvg = (k) => `<svg viewBox="0 0 400 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${SCENES[k]}</svg>`;
@@ -210,6 +210,6 @@ function mapSvg() {
   <g fill="none" stroke="#FFFFFF" stroke-width="16" stroke-linecap="round"><path d="M-40 760C140 680 300 760 460 640S700 520 840 540"/><path d="M200 -40C260 200 420 360 470 560S560 880 620 1300"/></g>
   <g fill="none" stroke="#FFCF70" stroke-width="9" stroke-linecap="round"><path d="M-40 760C140 680 300 760 460 640S700 520 840 540"/><path d="M200 -40C260 200 420 360 470 560S560 880 620 1300"/></g>
   <g font-family="-apple-system, Inter, system-ui, sans-serif" font-weight="500" fill="#6B4A69" font-size="17" opacity=".9">
-    <text x="82" y="716">Коксай</text><text x="462" y="662">Almaty Arena</text><text x="560" y="1010" fill="#6B2B63">Горы</text><text x="290" y="390" font-size="14">Парк</text>
+    <text x="82" y="716">Коксай</text><text x="462" y="662">Almaty Arena</text><text x="560" y="1010" fill="#7E3F76">Горы</text><text x="290" y="390" font-size="14">Парк</text>
   </g></svg>`;
 }
