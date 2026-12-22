@@ -337,6 +337,7 @@ function profMeet(m) {
   return `<article class="p-m" data-open="${m.id}" role="button" tabindex="0"><span class="p-mth">${imgOf(m)}</span><div class="p-mt"><b>${esc(m.title)}</b><span><em>${m.s}</em> · ${m.district}</span><span class="p-ma">${avStack(g, 20, "#fff", 11, 3)}${extra ? `<small>+${extra}</small>` : ""}</span></div></article>`;
 }
 function renderProfile() {
+  S.ptab = S.ptab || "recaps";
   const stats = [[7 + S.created.length, "встреч"], [48, "подписчиков"], [S.follow.size + 29, "подписок"]];
   const tabs = [["recaps", "Рекапы"], ["meets", "Встречи"], ["ach", "Достижения"]];
   let body;
@@ -352,13 +353,17 @@ function renderProfile() {
     body = `<div class="n-recaps"><button class="n-rnew2" data-recap="m10" aria-label="Новый рекап"><span>${di("plus", 22, 2)}</span>Новый рекап</button>
       <button class="n-rthumb" data-recap="m10" aria-label="Открыть рекап Weekend 01"><span class="n-rin">${recapInner(true)}</span></button></div>`;
   }
+  const stats4 = [[12, "друзей"], [48, "подписчиков"], [S.follow.size + 29, "подписок"], [7 + S.created.length, "встреч"]];
   $("#profile").innerHTML = `<div class="n-prof p2">
-    <div class="n-cover"><img src="photos/cable.jpg" alt="Кабинка канатной дороги над заснеженными горами" style="object-position:30% 40%"><i></i></div>
+    <div class="n-cover"><img src="photos/mountains.jpg" alt="" style="object-position:50% 50%"><i></i></div>
     <div class="n-pnav"><button class="n-ib glass" data-act="back" aria-label="Назад">${di("back", 24)}</button><span class="grow"></span><button class="n-ib glass" data-share="" aria-label="Поделиться профилем">${di("share", 24)}</button><button class="n-ib glass" data-act="settings" aria-label="Настройки">${di("settings", 24)}</button></div>
-    <div class="p-top"><div class="p-ava"><span><img src="photos/girl.jpg" alt="Дана"></span><button data-act="edit" aria-label="Изменить фото">${di("pencil", 16, 2)}</button></div>
-      <div class="p-tags">${[["cup", "Завтраки"], ["mount", "Горы"], ["dice", "Настолки"]].map(([i, l]) => `<span role="img" aria-label="${l}">${di(i, 20)}</span>`).join("")}</div></div>
-    <div class="p-info"><h1>Дана</h1><p>Живу в Алматы, люблю завтраки, горы и настолки</p>
-      <div class="p-stats">${stats.map(([n, l]) => `<div><b>${n}</b><span>${l}</span></div>`).join("")}</div></div>
+    <div class="n-ava"><img src="photos/girl.jpg" alt="Дана"></div>
+    <div class="n-pbody">
+      <div class="n-id"><div><h1>Дана</h1><span class="n-sub">Живу в Алматы, люблю завтраки, горы и настолки</span></div>
+        <div class="n-tags ico">${di("cup", 20)}${di("mount", 20)}${di("dice", 20)}</div></div>
+      <div class="n-stats">${stats4.map(([n, l]) => `<div><b>${n}</b><span>${l}</span></div>`).join("")}</div>
+      <div class="n-acts"><button class="n-btn pri" data-act="create">Публикация</button><button class="n-btn out" data-act="edit">Редактировать</button></div>
+    </div>
     <div class="p-tabs"><div role="tablist">${tabs.map(([v, l]) => `<button role="tab" data-ptab="${v}" aria-selected="${S.ptab === v}">${l}</button>`).join("")}</div></div>
     <div class="p-body">${body}</div><div class="spacer"></div></div>`;
 }

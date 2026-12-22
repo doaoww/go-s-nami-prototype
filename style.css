@@ -1113,7 +1113,7 @@ main { overflow: clip; }
 .welcome small { margin: 14px 0 0; font-size: 13px; line-height: 16px; }
 
 /* ---------- profile v4.1 (from Claude Design artboards) ---------- */
-.n-prof.p2 .n-cover { height: 112px; }
+
 .p-top { display: flex; align-items: flex-end; justify-content: space-between; padding: 0 20px; }
 .p-ava { position: relative; width: 84px; height: 84px; margin-top: -42px; flex: none; z-index: 2; }
 .p-ava > span { display: block; width: 84px; height: 84px; border-radius: 50%; border: 4px solid #FFFCF8; box-sizing: border-box; overflow: hidden; background: #F1E3D3; }
@@ -1128,7 +1128,7 @@ main { overflow: clip; }
 .p-stats div { display: flex; flex-direction: column; }
 .p-stats b { font-size: 20px; line-height: 26px; font-weight: 600; }
 .p-stats span { font-size: 13px; line-height: 18px; color: #6B4A68; }
-.p-tabs { position: sticky; top: 0; z-index: 5; background: #FFFCF8; padding: 24px 20px 12px; }
+.p-tabs { position: sticky; top: 0; z-index: 5; background: #FFFCF8; padding: 14px 20px 12px; }
 .p-tabs [role=tablist] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 16px; background: #F3E6D8; }
 .p-tabs button { height: 40px; border-radius: 12px; background: transparent; color: #6B4A68; font-weight: 500; font-size: 15px; padding: 0; }
 .p-tabs button[aria-selected=true] { background: #fff; color: #511A4E; font-weight: 600; box-shadow: 0 1px 3px rgba(81,26,78,.14); }
@@ -1166,4 +1166,4 @@ main { overflow: clip; }
 .p-ag.lk .p-an { color: #6B4A68; }
 .p-tabs [role=tablist] button { display: flex; align-items: center; justify-content: center; font-family: inherit; border: 0; cursor: pointer; }
 .p-tabs [role=tablist] button[aria-selected=true] { background: #fff; color: #511A4E; font-weight: 600; box-shadow: 0 1px 3px rgba(81,26,78,.14); }
-.n-prof.p2 .n-pnav { top: calc(var(--safe-top) + 12px); }
+
