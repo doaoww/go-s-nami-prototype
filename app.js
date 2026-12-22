@@ -64,30 +64,6 @@ function lrow(m) {
   return `<button class="lrow" data-open="${m.id}">${pic(m, "")}<span class="tx"><div class="t">${esc(m.title)}</div>
     <div class="s">${dayLabel(m)} ${m.s} · ${m.district}</div></span>${ic("caret-right", "chev")}</button>`;
 }
-function renderCity() {
-  const list = filtered();
-  const today = list.filter((m) => m.day === "today");
-  const later = list.filter((m) => m.day !== "today");
-  const nm = all().filter((m) => m.day !== "past" && m.type === "meetup").length, ne = all().filter((m) => m.type === "event").length;
-  const fc = filterCount();
-  const unread = S.notifs.filter((n) => n.unread).length;
-  $("#city").innerHTML = `
-    <div class="appbar"><button class="brand" data-act="city-pick"><img src="assets/avatar.svg" alt=""><span style="display:block"><b>Ты с нами?</b><span>Алматы ${ic("caret-down")}</span></span></button>
-      <button class="iconbtn" data-act="notifs" aria-label="Уведомления">${ic("bell")}${unread ? '<i class="badge"></i>' : ""}</button>
-      <button class="avatar-btn" data-act="profile" style="background:${who("me").tone}" aria-label="Профиль">Д</button></div>
-    <section class="cityhero"><div class="art">${sceneSvg("city")}</div><h1 class="display">Сегодня в Алматы</h1>
-      <p>${nm} ${plural(nm, "встреча", "встречи", "встреч")} · ${ne} ${plural(ne, "событие", "события", "событий")}</p>
-      <div class="row"><button class="btn btn-primary" data-act="create">Создать встречу</button><button class="btn btn-ghost" data-tab="map">На карте</button></div></section>
-    <div class="sect"><h2>Чем займёмся?</h2></div>
-    <div class="cats">${CATS.map((c) => `<button class="cat" data-cat="${c.id}" aria-pressed="${S.f.cats.has(c.id)}">${catPic(c)}<span class="n">${c.name}</span></button>`).join("")}</div>
-    <div class="chips" style="margin-top:20px" role="group" aria-label="Кто зовёт">${[["all", "Все"], ["m", "Мужчины"], ["f", "Женщины"]].map(([v, l]) => `<button class="chip" data-who="${v}" aria-pressed="${S.f.who === v}">${l}</button>`).join("")}
-      <button class="chip" data-act="filters" aria-label="Фильтры" style="padding:0 14px">${ic("sliders-horizontal")}${fc ? `<b style="color:var(--accent-text)">${fc}</b>` : ""}</button></div>
-    ${today.length ? `<div class="sect"><h2>Зовут сегодня</h2></div><div class="masonry">${today.map(tile).join("")}</div>` : ""}
-    ${later.length ? `<div class="sect"><h2>Дальше</h2></div><div class="list">${later.map(lrow).join("")}</div>` : ""}
-    ${!list.length ? `<div class="empty">${emo("🔍")}<b>Ничего не нашли</b>Смягчите фильтры или позовите компанию сами.<br><br><button class="btn btn-tinted" data-act="reset">Сбросить фильтры</button></div>` : ""}
-    <div class="spacer"></div>`;
-}
-
 /* ---------- map ---------- */
 function pinGroups(list) {
   const g = {};
@@ -201,19 +177,6 @@ function renderFeed() {
 const followBtn = (id) => `<button class="btn btn-sm ${S.follow.has(id) ? "btn-gray" : "btn-tinted"}" data-follow="${id}" aria-pressed="${S.follow.has(id)}">${S.follow.has(id) ? "Вы подписаны" : "Подписаться"}</button>`;
 
 /* ---------- profile ---------- */
-function renderProfile() {
-  const done = ACHS.filter((a) => a.cur >= a.max).length;
-  $("#profile").innerHTML = `<div class="navbar"><button class="iconbtn" data-act="back" aria-label="Назад">${ic("caret-left")}</button><span class="t">Профиль</span><span class="grow"></span><button class="iconbtn" data-share="" aria-label="Поделиться профилем">${ic("export")}</button><button class="iconbtn" data-act="settings" aria-label="Настройки">${ic("gear")}</button></div>
-    <div class="banner">${sceneSvg("city")}</div>
-    <section class="prof2"><span class="av xl" style="background:${who("me").tone}">Д</span><div class="hd"><div><h1 class="display">Дана</h1><p>Алматы · с нами с декабря</p></div></div>
-      <div class="tags">${[["🥐", "Завтраки"], ["🏔️", "Горы"], ["🎲", "Настолки"]].map(([e, n]) => `<span>${n}</span>`).join("")}</div>
-      <div class="stats">${[[12, "друзей"], [48, "подписчиков"], [S.follow.size + 29, "подписок"], [7 + S.created.length, "встреч"]].map(([n, l]) => `<div><b>${n}</b><span>${l}</span></div>`).join("")}</div>
-      <div class="acts"><button class="btn btn-primary" data-act="create">Публикация</button><button class="btn btn-outline2" data-act="edit">Редактировать</button></div></section>
-    <div class="sect"><h2>Достижения</h2><span style="color:var(--label-2);font-size:16px">${done} из 15</span></div>
-    <div class="achlist">${ACHS.map((a) => `<div class="ach ${a.locked ? "locked" : ""}"><div class="ico">${badgeSvg(a.id, a.locked)}</div><div class="tx"><b>${a.locked ? "Скрыто" : a.name}</b><small>${a.hint}</small>${a.cur < a.max && !a.locked ? `<div class="bar-track"><i style="width:${(a.cur / a.max) * 100}%"></i></div>` : ""}</div>${a.cur >= a.max ? `<span class="done">${ic("check-circle-fill" in ICONS ? "check-circle-fill" : "check-circle")}</span>` : `<span class="cnt">${a.cur}/${a.max}</span>`}</div>`).join("")}</div>
-    <div class="spacer"></div>`;
-}
-
 /* ---------- notifications ---------- */
 function renderNotifs() {
   const text = (n) => {
@@ -270,7 +233,7 @@ function renderAll() {
 }
 function setTab(t) {
   S.tab = t;
-  $$(".tab").forEach((b) => { const on = b.dataset.tab === t, s = b.querySelector("svg"); b.setAttribute("aria-selected", on); s.innerHTML = ICONS[on ? s.dataset.on : s.dataset.off]; });
+  $$(".tab").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === t));
   $$("main .screen").forEach((s) => (s.hidden = s.id !== t));
   $(".statusbar") && $(".statusbar").classList.remove("light");
 }
@@ -353,13 +316,85 @@ function publish() {
 }
 function openShare(title, sub) { $("#shTitle").textContent = title; $("#shSub").textContent = sub; openSheet("#share"); }
 
-function renderStory() {
-  const m = M(S.recapOf), ids = goingList(m).slice(0, 4);
-  $("#story").className = "story " + S.theme;
-  $("#story").innerHTML = `${pic(m, "")}<span class="tagp">WEEKEND #01</span><div class="body"><div class="no">${esc(m.title)}</div><div class="meta">${m.district} · ${m.going.length + 1} человек · 14.12</div><div class="quote">«Лучшие баурсаки в городе и новые друзья»</div>
-    <div class="sig"><span class="l"><img src="assets/avatar.svg" alt="">Ты с нами?</span>${avs(["me", ...m.going], 4)}</div></div>`;
-  $$("[data-theme]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.theme === S.theme));
+/* ---------- redesign v3: city / profile / recap ---------- */
+const di = (n, s = 22, sw = 1.8, st = "") => `<svg width="${s}" height="${s}" aria-hidden="true" style="flex-shrink:0;display:block;stroke-width:${sw};${st}"><use href="#d-${n}"></use></svg>`;
+const PH = { dog: "dog2.jpg", board: "board2.jpg", sport: "padel.jpg", mount: "cable.jpg", brunch: "bauyrsaki2.jpg", coffee: "coffee.jpg", walk: "walk.jpg" };
+const phFill = (m, pos = "40% 50%") => PH[m.cat] ? `<img src="photos/${PH[m.cat]}" alt="" style="object-position:${pos}">` : `<span class="n-fb">${pic(m, "")}</span>`;
+const seatsWord = (n) => (n <= 0 ? "Мест нет" : `${n} ${plural(n, "место", "места", "мест")}`);
+const N_CATS = [
+  ["mount", "Горы", "#E6DCF8", "cable.jpg", 199.4, 69.2, -109.1, -2.5],
+  ["brunch", "Завтраки", "#FFE9B8", "coffee.jpg", 195.5, 67.1, -60.8, -3.6],
+  ["board", "Настольки", "#FFD8CD", "board2.jpg", 272.8, 177.1, -146.3, -106.6],
+  ["dog", "С собакой", "#FFE3DA", "dog2.jpg", 206.7, 134.3, -83.6, -16.9],
+  ["sport", "Спорт", "#D4F0E3", "padel.jpg", 188.8, 62, -70.5, 0],
+];
+const HERO_SVG = `<svg width="390" height="176" viewBox="0 0 390 176" aria-hidden="true" class="n-hero-art"><defs><radialGradient id="nglow" cx="78%" cy="40%" r="34%"><stop offset="0" stop-color="#E4D6FA"/><stop offset="1" stop-color="#E4D6FA" stop-opacity="0"/></radialGradient></defs><rect width="390" height="176" fill="url(#nglow)"/><circle cx="318" cy="64" r="30" fill="#FF7456"/><path d="M150 176 L214 84 L246 122 L292 52 L390 160 V176Z" fill="#D4C3F4"/><path d="M276 76 L292 52 L309 80 L297 72 L289 82Z M205 98 L214 84 L224 100 L216 95Z" fill="#FFFCF8"/><path d="M190 176 L262 104 L306 150 L346 106 L390 142 V176Z" fill="#8A5A87"/><path d="M330 117 L346 106 L359 118 L349 114 L342 120Z" fill="#E8DDF3"/><path d="M236 176 L316 128 L390 166 V176Z" fill="#511A4E"/><path d="M262 176 l7 -34 l7 34 z M276 176 l6 -26 l6 26 z M338 176 l8 -38 l8 38 z M356 176 l7 -30 l7 30 z M372 176 l8 -40 l8 40 z" fill="#2F0B2E"/></svg>`;
+
+function nCard(m) {
+  const st = status(m), n = freeSeats(m);
+  return `<article class="n-card" data-open="${m.id}" role="button" tabindex="0" aria-label="${esc(m.title)}">${phFill(m, "34% 50%")}<i class="n-shade"></i>
+    <div class="n-chips"><span>${esc(CAT[m.cat].name)}</span><span>${st === "in" ? "Ты идёшь" : m.s}</span></div>
+    <button class="n-heart" data-save="${m.id}" aria-label="В избранное">${di("heart", 24)}</button>
+    <div class="n-cb"><h3>${esc(m.title)}</h3><div class="n-row"><span class="n-avs" aria-hidden="true">${goingList(m).slice(0, 3).map((id) => `<b style="background:${who(id).tone}">${esc(who(id).name[0])}</b>`).join("")}</span><span>${seatsWord(n)}</span></div></div></article>`;
 }
+function nRow(m) {
+  return `<button class="n-lrow" data-open="${m.id}"><span class="n-th">${phFill(m)}</span><span class="n-lt"><b>${esc(m.title)}</b><small>${dayLabel(m)} ${m.s} · ${m.district}</small></span>${di("chevr", 22, 2, "color:#B79FB4")}</button>`;
+}
+function renderCity() {
+  const list = filtered(), today = list.filter((m) => m.day === "today"), later = list.filter((m) => m.day !== "today");
+  const fc = filterCount(), unread = S.notifs.filter((n) => n.unread).length;
+  $("#city").innerHTML = `<div class="n-page">
+    <header class="n-head"><span class="n-logo"><img src="photos/logo-mark.png" alt="Ты с нами?"></span>
+      <button class="n-city" data-act="city-pick">Алматы ${di("chevd", 18, 2.4)}</button><span class="grow"></span>
+      <button class="n-ib" data-act="notifs" aria-label="Уведомления">${di("bell", 24)}${unread ? '<i class="n-dot"></i>' : ""}</button>
+      <button class="n-me" data-act="profile" aria-label="Профиль"><img src="photos/girl.jpg" alt="Дана"></button></header>
+    <section class="n-hero">${HERO_SVG}<h1>Начни жить уже<br>сегодня</h1><button class="n-cta" data-act="create">${di("plus", 22)}Создать встречу</button></section>
+    <h2 class="n-h2">Чем займёмся?</h2>
+    <div class="n-cats">${N_CATS.map(([id, name, bg, img, w, h, l, t]) => `<button class="n-cat" data-cat="${id}" aria-pressed="${S.f.cats.has(id)}"><span class="n-ct" style="background:${bg}"><img src="photos/${img}" alt="" style="width:${w}px;height:${h}px;left:${l}px;top:${t}px"></span><span class="n-cn">${name}</span></button>`).join("")}</div>
+    <div class="n-filter" role="group" aria-label="Кто зовёт">${[["all", "Все"], ["m", "Мужчины"], ["f", "Женщины"]].map(([v, l]) => `<button class="n-pill" data-who="${v}" aria-pressed="${S.f.who === v}">${l}</button>`).join("")}<span class="grow"></span>
+      <button class="n-ib sm" data-act="filters" aria-label="Фильтры">${di("sliders", 20)}${fc ? `<i class="n-dot sm"></i>` : ""}</button></div>
+    ${today.length ? `<div class="n-sect"><h2>Зовут сегодня</h2></div><div class="n-hscroll">${today.map(nCard).join("")}</div>` : ""}
+    ${later.length ? `<h2 class="n-h2 mt">Дальше</h2><div class="n-list">${later.map(nRow).join("")}</div>` : ""}
+    ${!list.length ? `<div class="empty"><b>Ничего не нашли</b>Смягчите фильтры или позовите компанию сами.<br><br><button class="btn btn-tinted" data-act="reset">Сбросить фильтры</button></div>` : ""}
+    <div class="spacer"></div></div>`;
+}
+
+/* ---------- profile ---------- */
+const ACH_ICON = { first: "route", join: "users", host1: "megaphone", act: "bolt", link: "link", early: "clock", peak: "mount", host: "mic" };
+function renderProfile() {
+  const done = ACHS.filter((a) => a.cur >= a.max).length;
+  const stats = [[12, "друзей"], [48, "подписчиков"], [S.follow.size + 29, "подписок"], [7 + S.created.length, "встреч"]];
+  $("#profile").innerHTML = `<div class="n-prof">
+    <div class="n-cover"><img src="photos/mountains.jpg" alt="" style="object-position:50% 50%"><i></i></div>
+    <div class="n-pnav"><button class="n-ib glass" data-act="back" aria-label="Назад">${di("back", 24)}</button><span class="grow"></span><button class="n-ib glass" data-share="" aria-label="Поделиться профилем">${di("share", 24)}</button><button class="n-ib glass" data-act="settings" aria-label="Настройки">${di("settings", 24)}</button></div>
+    <div class="n-ava"><img src="photos/girl.jpg" alt="Дана"></div>
+    <div class="n-pbody">
+      <div class="n-id"><div><h1>Дана</h1><span class="n-sub">Живу в Алматы, люблю завтраки, горы и настолки</span></div>
+        <div class="n-tags ico">${di("cup", 20)}${di("mount", 20)}${di("dice", 20)}</div></div>
+      <div class="n-stats">${stats.map(([n, l]) => `<div><b>${n}</b><span>${l}</span></div>`).join("")}</div>
+      <div class="n-acts"><button class="n-btn pri" data-act="create">Публикация</button><button class="n-btn out" data-act="edit">Редактировать</button></div>
+      <div class="n-sect2"><h2>Мои рекапы</h2><span>1</span></div>
+      <div class="n-recaps"><button class="n-rthumb" data-recap="m10" aria-label="Открыть рекап Weekend 01"><span class="n-rin">${recapInner(true)}</span></button>
+        <button class="n-rnew" data-recap="m10"><span>${di("plus", 24, 2)}</span>Новый рекап</button></div>
+      <div class="n-sect2"><h2>Достижения</h2><span>${done} из 15</span></div>
+      <div class="n-ach">${ACHS.map((a) => {
+        const ok = a.cur >= a.max;
+        return `<div class="n-a ${a.locked ? "lk" : ""}"><span class="n-ai ${ok ? "ok" : ""}">${di(a.locked ? "lock" : ACH_ICON[a.id] || "bolt", 26, 1.8, "color:#511A4E")}</span><div class="n-at"><b>${a.locked ? "Скрыто" : a.name}</b><small>${a.hint}</small>${!ok && !a.locked ? `<div class="n-bar"><i style="width:${(a.cur / a.max) * 100}%"></i></div>` : ""}</div>${ok ? `<span class="n-ck">${di("check", 16, 3)}</span>` : a.locked ? "" : `<span class="n-cnt">${a.cur}/${a.max}</span>`}</div>`;
+      }).join("")}</div>
+    </div><div class="spacer"></div></div>`;
+}
+
+/* ---------- recap for stories ---------- */
+function recapInner(thumb) {
+  const chips = [["mount", "1 встреча"], ["users", "6 новых знакомых"], ["camera", "34 фото"], ["pin", "Шымбулак"]];
+  return `<div class="n-story${thumb ? " thumb" : ""}"><i class="n-sglow"></i><img class="n-simg" src="photos/sunset.jpg" alt="Друзья обнявшись смотрят на закат в горах"><i class="n-sfade"></i>
+    ${thumb ? "" : `<div class="n-prog"><span style="background:#fff"></span><span></span><span></span><span></span></div>`}
+    <div class="n-slogo"><img src="photos/logo-mark.png" alt=""><span>Ты с нами?</span></div>
+    ${thumb ? "" : `<button class="n-sclose" data-act="closerecap" aria-label="Закрыть">${di("close", 26)}</button>`}
+    <h1>Мой<br>Weekend #01</h1><div class="n-schips">${chips.map(([i, t]) => `<div>${di(i, 22, 1.9, "color:#FF7456")}${t}</div>`).join("")}</div>
+    ${thumb ? "" : `<div class="n-sbtns"><button class="n-sb pri" data-act="sharerecap">${di("camera", 22)}Поделиться в Instagram</button><button class="n-sb" data-act="savepic">Сохранить в телефон</button></div>`}</div>`;
+}
+function renderStory() { $("#recap").innerHTML = recapInner(false); }
 
 /* ---------- events ---------- */
 document.addEventListener("click", (e) => {
@@ -463,7 +498,6 @@ document.addEventListener("keydown", (e) => {
 const _sc = new URLSearchParams(location.search).get("scheme"); if (_sc) document.documentElement.dataset.scheme = _sc; /* review aid */
 if (new URLSearchParams(location.search).has("still")) { const st = document.createElement("style"); st.textContent = "*,*::before,*::after{transition:none!important;animation:none!important}"; document.head.appendChild(st); }
 renderAll(); setTab("city");
-$("#wSoc").innerHTML = avs(["alina", "artur", "zhenya", "timur"], 4) + "<span>128 человек зовут на этой неделе</span>";
 /* deep links: #/city #/map #/plans #/feed #/profile #/notifs #/m/m1 #/create #/filters #/recap #/share #/welcome */
 (function route() {
   const [, a, b] = location.hash.split("/");
@@ -476,7 +510,6 @@ $("#wSoc").innerHTML = avs(["alina", "artur", "zhenya", "timur"], 4) + "<span>12
   if (a === "filters") openFilters();
   if (a === "recap") { S.recapOf = "m10"; if (b) S.theme = b; renderStory(); $("#recap").classList.add("open"); $("#dock").classList.add("away"); $(".statusbar").classList.add("light"); }
   if (a === "share") openShare("Позвать друзей", "На прогулку со шпицем");
-  if (a === "cards") { const c = $("#city .masonry"); $("#city").scrollTop = c.offsetTop - 80; }
   if (a === "people") { S.fseg = "people"; renderFeed(); setTab("feed"); }
   if (a === "people") { S.fseg = "people"; renderFeed(); setTab("feed"); }
   if (a === "archive") { S.seg = "arch"; renderPlans(); setTab("plans"); }

@@ -57,6 +57,10 @@ const MEETINGS = [
     desc: "Два часа лепим первую чашку. Глину и инструменты даём. Готовое заберёте после обжига." },
   { id: "m10", type: "meetup", host: "me", cat: "brunch", title: "Завтрак с компанией", day: "past", date: "14 декабря", s: "10:00", e: "12:00", district: "Медеуский", point: "Кафе в Медеуском районе", seats: 5, going: ["zhenya", "alina", "timur", "daniyar", "sabina"], confirm: false, who: "all", price: "Бесплатно", pin: [0, 0],
     desc: "Лучшие баурсаки в городе и новые друзья." },
+  { id: "a1", type: "meetup", host: "alina", cat: "coffee", title: "Кофе и разговоры", day: "past", date: "7 декабря", s: "12:00", e: "14:00", district: "Бостандыкский", point: "Кофейня в Бостандыкском", seats: 4, going: ["alina", "timur", "zhenya"], confirm: false, who: "all", price: "Бесплатно", pin: [0, 0], extra: 2,
+    desc: "Кофе и разговоры без повестки." },
+  { id: "a2", type: "meetup", host: "timur", cat: "sport", title: "Падел в Almaty Arena", day: "past", date: "30 ноября", s: "18:00", e: "19:30", district: "Медеуский", point: "Almaty Arena", seats: 4, going: ["alina", "timur", "zhenya"], confirm: false, who: "all", price: "Бесплатно", pin: [0, 0], extra: 1,
+    desc: "Играли парами, уровень любой." },
 ];
 /* my relation to a meeting: in / pending. Hosting is derived from host === "me". */
 const MY_START = { in: ["m2", "m4"], pending: ["m3"] };
@@ -66,7 +70,7 @@ const NOTIFS = [
   { id: "n2", kind: "accepted", who: "artur", m: "m2", t: "20 мин", unread: true, group: "today" },
   { id: "n3", kind: "reminder", m: "m2", t: "1 ч", group: "today" },
   { id: "n4", kind: "achievement", ach: "first", t: "3 ч", group: "today" },
-  { id: "n5", kind: "drop", t: "Чт, 12:00", group: "earlier" },
+  { id: "n5", kind: "drop", t: "Чт, 12:00", group: "yday" },
   { id: "n6", kind: "follow", who: "zhenya", t: "Ср", group: "earlier" },
 ];
 
