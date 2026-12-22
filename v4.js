@@ -328,3 +328,38 @@ renderAll(); setTab(S.tab);
   };
   addEventListener("resize", run); run();
 })();
+
+/* ---------- profile v4.1 (Claude Design: Profile / ProfileMeetings / ProfileAchievements) ---------- */
+S.ptab = S.ptab || "recaps";
+const P_ACH = [["route", "Первый шаг", 1], ["users", "В компании", 1], ["megaphone", "Зовущий", 1], ["bolt", "Активист"], ["mount", "Горный дух"], ["dice", "Настольный гуру"], ["paw", "С питомцем"], ["cup", "Ранняя пташка"], ["glass", "Душа компании"]];
+function profMeet(m) {
+  const g = goingList(m), extra = Math.max(0, g.length + (m.extra || 0) - 3);
+  return `<article class="p-m" data-open="${m.id}" role="button" tabindex="0"><span class="p-mth">${imgOf(m)}</span><div class="p-mt"><b>${esc(m.title)}</b><span><em>${m.s}</em> · ${m.district}</span><span class="p-ma">${avStack(g, 20, "#fff", 11, 3)}${extra ? `<small>+${extra}</small>` : ""}</span></div></article>`;
+}
+function renderProfile() {
+  const stats = [[7 + S.created.length, "встреч"], [48, "подписчиков"], [S.follow.size + 29, "подписок"]];
+  const tabs = [["recaps", "Рекапы"], ["meets", "Встречи"], ["ach", "Достижения"]];
+  let body;
+  if (S.ptab === "meets") {
+    const list = all().filter((m) => isMine(m) || m.id === "a1").sort((a, b) => (dayOrder[a.day] - dayOrder[b.day]) || 0);
+    const groups = []; list.forEach((m) => { const k = m.day === "past" && m.id !== "m10" ? m.date : dayLabel(m); let g = groups.find((x) => x[0] === k); if (!g) groups.push((g = [k, []])); g[1].push(m); });
+    body = `<div class="p-groups">${groups.map(([k, ms]) => `<div class="p-grp"><span class="p-gh">${k}</span>${ms.map(profMeet).join("")}</div>`).join("")}</div>`;
+  } else if (S.ptab === "ach") {
+    const got = P_ACH.filter((a) => a[2]).length;
+    body = `<div class="p-prog"><div><b>Получено</b><span>${got} из 15</span></div><i><u style="width:${(got / 15) * 100}%"></u></i></div>
+      <div class="p-agrid">${P_ACH.map(([ic, name, ok]) => `<div class="p-ag${ok ? "" : " lk"}"><span class="p-ab">${di(ic, 30, 1.8, "color:#511A4E")}${ok ? "" : `<span class="p-lk">${di("lock", 14, 2, "color:#6B4A68")}</span>`}</span><span class="p-an">${name}</span></div>`).join("")}</div>`;
+  } else {
+    body = `<div class="n-recaps"><button class="n-rnew2" data-recap="m10" aria-label="Новый рекап"><span>${di("plus", 22, 2)}</span>Новый рекап</button>
+      <button class="n-rthumb" data-recap="m10" aria-label="Открыть рекап Weekend 01"><span class="n-rin">${recapInner(true)}</span></button></div>`;
+  }
+  $("#profile").innerHTML = `<div class="n-prof p2">
+    <div class="n-cover"><img src="photos/cable.jpg" alt="Кабинка канатной дороги над заснеженными горами" style="object-position:30% 40%"><i></i></div>
+    <div class="n-pnav"><button class="n-ib glass" data-act="back" aria-label="Назад">${di("back", 24)}</button><span class="grow"></span><button class="n-ib glass" data-share="" aria-label="Поделиться профилем">${di("share", 24)}</button><button class="n-ib glass" data-act="settings" aria-label="Настройки">${di("settings", 24)}</button></div>
+    <div class="p-top"><div class="p-ava"><span><img src="photos/girl.jpg" alt="Дана"></span><button data-act="edit" aria-label="Изменить фото">${di("pencil", 16, 2)}</button></div>
+      <div class="p-tags">${[["cup", "Завтраки"], ["mount", "Горы"], ["dice", "Настолки"]].map(([i, l]) => `<span role="img" aria-label="${l}">${di(i, 20)}</span>`).join("")}</div></div>
+    <div class="p-info"><h1>Дана</h1><p>Живу в Алматы, люблю завтраки, горы и настолки</p>
+      <div class="p-stats">${stats.map(([n, l]) => `<div><b>${n}</b><span>${l}</span></div>`).join("")}</div></div>
+    <div class="p-tabs"><div role="tablist">${tabs.map(([v, l]) => `<button role="tab" data-ptab="${v}" aria-selected="${S.ptab === v}">${l}</button>`).join("")}</div></div>
+    <div class="p-body">${body}</div><div class="spacer"></div></div>`;
+}
+document.addEventListener("click", (e) => { const t = e.target.closest("[data-ptab]"); if (!t) return; S.ptab = t.dataset.ptab; const y = $("#profile").scrollTop; renderProfile(); $("#profile").scrollTop = y; });
