@@ -28,32 +28,39 @@ const PEOPLE = {
   daniyar: { name: "Данияр", full: "Данияр", g: "m", tone: C.mint, bio: "Горы и спорт", tags: ["🏔️","🎾"], mutual: 1 },
   madina: { name: "Мадина", full: "Мадина", g: "f", tone: C.peach, bio: "Настолки и кино", tags: ["🎲","🎤"], mutual: 2 },
   sabina: { name: "Сабина", full: "Сабина", g: "f", tone: C.butter, bio: "Кофе и разговоры", tags: ["☕","🥐"], mutual: 0 },
+  aiya: { name: "Айя", full: "Айя", g: "f", tone: C.sky, bio: "Горы и фото", tags: ["🏔️"], mutual: 1 },
+  ruslan: { name: "Руслан", full: "Руслан", g: "m", tone: C.mint, bio: "Спорт и бары", tags: ["🎾","🍻"], mutual: 0 },
+  damir: { name: "Дамир", full: "Дамир", g: "m", tone: C.lilac, bio: "Настолки и падел", tags: ["🎲","🎾"], mutual: 2 },
+  zarina: { name: "Зарина", full: "Зарина", g: "f", tone: C.peach, bio: "Кофе и прогулки", tags: ["☕","🚶"], mutual: 1 },
+  arman: { name: "Арман", full: "Арман", g: "m", tone: C.sky, bio: "Кофе и кино", tags: ["☕"], mutual: 0 },
+  kamila: { name: "Камила", full: "Камила", g: "f", tone: C.butter, bio: "Завтраки и кофе", tags: ["🥐","☕"], mutual: 1 },
   drop: { name: "Ты с нами?", full: "Ты с нами?", g: "x", tone: C.coral, bio: "Weekend Drop" },
 };
 
-/* seats = places not counting the organiser; going = people already in (not counting me unless status says so) */
+/* seats = places not counting the organiser (capacity = seats + 1, see boot-svc.js); going/requests/waitlist = seeds, entries are "id" or ["id", minutesAgo];
+   visibility: "friends" | "public" (default public); systemHost = hosted by the app itself, takes no seat. */
 const MEETINGS = [
   { id: "m1", type: "meetup", host: "alina", cat: "dog", title: "На прогулку со шпицем", day: "today", date: "15 декабря", s: "18:00", e: "19:30", district: "Бостандыкский", point: "Парк Первого Президента", seats: 5, going: ["timur", "zhenya"], confirm: true, who: "all", price: "Бесплатно", pin: [300, 640],
     desc: "Гуляем по парку, никуда не торопимся. Приходите со своей собакой или просто знакомиться с чужими. С собой воду и пакеты." },
-  { id: "m2", type: "meetup", host: "artur", cat: "board", title: "Обкатаем настолку?", day: "today", date: "15 декабря", s: "19:30", e: "22:00", district: "Алмалинский", point: "Антикафе «Ход конём», Панфилова 98", seats: 5, going: ["alina", "daniyar"], confirm: true, who: "all", price: "Бесплатно", pin: [430, 430],
+  { id: "m2", type: "meetup", host: "artur", cat: "board", title: "Обкатаем настолку?", day: "today", date: "15 декабря", s: "19:30", e: "22:00", district: "Алмалинский", point: "Антикафе «Ход конём», Панфилова 98", visibility: "friends", seats: 5, going: ["alina", "daniyar"], confirm: true, who: "all", price: "Бесплатно", pin: [430, 430],
     desc: "Новая настолка, правила объясним на месте. Подойдёт и новичкам. Чай в антикафе включён в вход." },
   { id: "m3", type: "meetup", host: "timur", cat: "sport", title: "Кто на падел?", day: "today", date: "15 декабря", s: "20:00", e: "21:30", district: "Медеуский", point: "Корт на Медеу", seats: 3, going: ["daniyar"], confirm: true, who: "all", price: "2 500 ₸", pin: [520, 330],
     desc: "Играем парами, уровень любой. Ракетки можно взять на месте. Деньги за корт делим на всех." },
-  { id: "m8", type: "meetup", host: "sabina", cat: "coffee", title: "Кофе и разговоры", day: "today", date: "15 декабря", s: "17:30", e: "19:00", district: "Алмалинский", point: "Кофейня на Жибек Жолы", seats: 3, going: [], confirm: false, who: "all", price: "Бесплатно", pin: [520, 560],
+  { id: "m8", type: "meetup", host: "sabina", cat: "coffee", title: "Кофе и разговоры", day: "today", date: "15 декабря", s: "17:30", e: "19:00", district: "Алмалинский", point: "Кофейня на Жибек Жолы", seats: 1, going: [["arman", 600]], waitlist: [["ruslan", 120], ["kamila", 30]], confirm: false, who: "all", price: "Бесплатно", pin: [520, 560],
     desc: "Без темы и без программы. Просто кофе с новыми людьми после работы." },
-  { id: "m5", type: "meetup", host: "daniyar", cat: "bar", title: "Бар на Арбате", day: "tomorrow", date: "16 декабря", s: "20:30", e: "23:00", district: "Алмалинский", point: "Бар на Арбате", seats: 5, going: ["artur"], confirm: true, who: "all", price: "Бесплатно", pin: [240, 520],
+  { id: "m5", type: "meetup", host: "daniyar", cat: "bar", title: "Бар на Арбате", day: "tomorrow", date: "16 декабря", s: "20:30", e: "23:00", district: "Алмалинский", point: "Бар на Арбате", visibility: "friends", seats: 5, going: ["artur"], confirm: true, who: "all", price: "Бесплатно", pin: [240, 520],
     desc: "Тихий бар, вкусный сидр и место на всех. Идём компанией, садимся вместе." },
-  { id: "m7", type: "meetup", host: "me", cat: "walk", title: "Прогулка по Кок-Тобе", day: "tomorrow", date: "16 декабря", s: "17:00", e: "18:30", district: "Медеуский", point: "Нижняя станция канатной дороги", seats: 4, going: ["zhenya"], confirm: true, who: "all", price: "Бесплатно", pin: [450, 700],
+  { id: "m7", type: "meetup", host: "me", cat: "walk", title: "Прогулка по Кок-Тобе", day: "tomorrow", date: "16 декабря", s: "17:00", e: "18:30", district: "Медеуский", point: "Нижняя станция канатной дороги", seats: 7, going: [["zhenya", 5760], ["alina", 4320], ["artur", 4260], ["daniyar", 2880], ["sabina", 1440]], requests: [["aiya", 120], ["madina", 40], ["timur", 5]], waitlist: [["zarina", 1500], ["damir", 120]], confirm: true, who: "all", price: "Бесплатно", pin: [450, 700],
     desc: "Поднимаемся на смотровую к закату и спускаемся пешком. Одевайтесь тепло." },
   { id: "m9", type: "meetup", host: "madina", cat: "board", title: "Настолки для новичков", day: "weekend", date: "19 декабря", s: "15:00", e: "18:00", district: "Ауэзовский", point: "Антикафе в Ауэзовском", seats: 6, going: ["sabina"], confirm: false, who: "f", price: "Бесплатно", pin: [430, 430],
     desc: "Девичья компания и спокойные игры. Объясняем с нуля, никто не остаётся в стороне." },
   { id: "m6", type: "meetup", host: "zhenya", cat: "karaoke", title: "Караоке на Абая", day: "weekend", date: "19 декабря", s: "21:00", e: "00:00", district: "Ауэзовский", point: "Караоке-бар на Абая", seats: 7, going: ["madina", "sabina", "timur"], confirm: true, who: "all", price: "Бесплатно", pin: [610, 470],
     desc: "Поём всё подряд, от классики до хитов. Не нужно уметь, нужно хотеть." },
-  { id: "m4", type: "event", host: "drop", cat: "mount", title: "Шымбулак: день над облаками", day: "weekend", date: "20 декабря", s: "09:00", e: "16:00", district: "Медеуский", point: "Нижняя станция гондолы", seats: 12, going: ["alina", "artur", "zhenya", "daniyar", "timur", "madina"], confirm: false, who: "all", price: "5 000 ₸", pin: [540, 790], drop: true,
+  { id: "m4", type: "event", host: "drop", systemHost: true, cat: "mount", title: "Шымбулак: день над облаками", day: "weekend", date: "20 декабря", s: "09:00", e: "16:00", district: "Медеуский", point: "Нижняя станция гондолы", seats: 12, going: ["alina", "artur", "zhenya", "daniyar", "timur", "madina"], confirm: false, who: "all", price: "5 000 ₸", pin: [540, 790], drop: true,
     desc: "Первая гондола, кофе над облаками и спуск вместе. Это Weekend Drop #01: выходной, который мы собрали для вас." },
-  { id: "e2", type: "event", host: "drop", cat: "events", title: "Джаз-вечер и пластинки", day: "weekend", date: "19 декабря", s: "20:00", e: "23:30", district: "Алмалинский", point: "Бар в центре города", seats: 20, going: ["artur", "sabina", "daniyar"], confirm: false, who: "all", price: "3 000 ₸", pin: [330, 360],
+  { id: "e2", type: "event", host: "drop", systemHost: true, cat: "events", title: "Джаз-вечер и пластинки", day: "weekend", date: "19 декабря", s: "20:00", e: "23:30", district: "Алмалинский", point: "Бар в центре города", seats: 20, going: ["artur", "sabina", "daniyar"], confirm: false, who: "all", price: "3 000 ₸", pin: [330, 360],
     desc: "Живой квартет, потом пластинки до закрытия. Столы бронируем на компанию." },
-  { id: "e3", type: "event", host: "drop", cat: "hobby", title: "Керамика для начинающих", day: "weekend", date: "20 декабря", s: "15:00", e: "17:00", district: "Алмалинский", point: "Студия на Жибек Жолы", seats: 10, going: ["madina", "alina"], confirm: false, who: "all", price: "8 000 ₸", pin: [200, 400],
+  { id: "e3", type: "event", host: "drop", systemHost: true, cat: "hobby", title: "Керамика для начинающих", day: "weekend", date: "20 декабря", s: "15:00", e: "17:00", district: "Алмалинский", point: "Студия на Жибек Жолы", seats: 10, going: ["madina", "alina"], confirm: false, who: "all", price: "8 000 ₸", pin: [200, 400],
     desc: "Два часа лепим первую чашку. Глину и инструменты даём. Готовое заберёте после обжига." },
   { id: "m10", type: "meetup", host: "me", cat: "brunch", title: "Завтрак с компанией", day: "past", date: "14 декабря", s: "10:00", e: "12:00", district: "Медеуский", point: "Кафе в Медеуском районе", seats: 5, going: ["zhenya", "alina", "timur", "daniyar", "sabina"], confirm: false, who: "all", price: "Бесплатно", pin: [0, 0],
     desc: "Лучшие баурсаки в городе и новые друзья." },
@@ -72,12 +79,6 @@ const NOTIFS = [
   { id: "n4", kind: "achievement", ach: "first", t: "3 ч", group: "today" },
   { id: "n5", kind: "drop", t: "Чт, 12:00", group: "yday" },
   { id: "n6", kind: "follow", who: "zhenya", t: "Ср", group: "earlier" },
-];
-
-const POSTS = [
-  { id: "p1", by: "artur", t: "2 ч назад", district: "Алмалинский", photo: "board.jpg", m: "m2", cat: "board", label: "Встреча «Обкатаем настолку?» · 6 человек", likes: 24, comments: 5, text: "Новая игра зашла сразу. Берите друзей, места ещё есть." },
-  { id: "p2", by: "zhenya", t: "Вчера", district: "Медеуский", photo: "bauyrsaki.jpg", cat: "brunch", label: "Завтрак с компанией · 6 человек", likes: 41, comments: 9, text: "Лучшие баурсаки в городе. И компания тоже." },
-  { id: "p3", by: "alina", t: "Сегодня утром", district: "Бостандыкский", photo: "dog.jpg", m: "m1", cat: "dog", label: "Встреча «На прогулку со шпицем»", likes: 18, comments: 3, text: "Мартин снова всех очаровал. Приходите в шесть." },
 ];
 
 const ACHS = [

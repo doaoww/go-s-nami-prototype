@@ -7,7 +7,7 @@ const CATI = { board: "dice", dog: "paw", walk: "route", bar: "glass", brunch: "
 const MPH = { m1: ["dogi.jpg", "50% 26%"], m2: ["board2.jpg", "40% 50%"], m3: ["sport.jpg", "50% 30%"], m7: ["cable.jpg", "50% 40%"], m9: ["board2.jpg", "20% 50%"], m4: ["shym.jpg", "45% 50%"], m10: ["breakfast.jpg", "50% 50%"], m8: ["coffee-old.jpg", "34% 50%"], a1: ["coffee-old.jpg", "34% 50%"], a2: ["sport.jpg", "50% 30%"] };
 Object.assign(PH, { dog: "dogi.jpg", sport: "sport.jpg", brunch: "breakfast.jpg", coffee: "coffee-old.jpg", walk: "walk2.jpg", bar: "bar.jpg", karaoke: "karaoke.jpg", events: "event.jpg", hobby: "hobby.jpg" });
 const mphoto = (m) => MPH[m.id] || (PH[m.cat] ? [PH[m.cat], "50% 50%"] : null);
-const imgOf = (m) => { const p = mphoto(m); return p ? `<img src="photos/${p[0]}" alt="" style="object-position:${p[1]}">` : `<span class="n-fb">${pic(m, "")}</span>`; };
+const imgOf = (m) => { const p = mphoto(m); return m.photoUrl ? `<img src="${esc(m.photoUrl)}" alt="" style="object-position:50% 50%">` : p ? `<img src="photos/${p[0]}" alt="" style="object-position:${p[1]}">` : `<span class="n-fb">${pic(m, "")}</span>`; };
 const avStack = (ids, sz = 26, ring = "#FFFCF8", fs = 12, max = 3) => `<span class="v-avs">${ids.slice(0, max).map((id, i) => `<b style="width:${sz}px;height:${sz}px;background:${who(id).tone};font-size:${fs}px;border:2px solid ${ring};${i ? `margin-left:-${Math.round(sz / 3)}px` : ""}">${esc(who(id).name[0])}</b>`).join("")}</span>`;
 const moreN = (m, max = 3) => { const n = goingList(m).length + (m.extra || 0) - max; return n > 0 ? `<span class="v-more">+${n}</span>` : ""; };
 const SVG44 = (inner) => `<svg width="44" height="44" viewBox="0 0 38 38" aria-hidden="true" style="display:block">${inner}</svg>`;
@@ -41,10 +41,13 @@ function setTab(t) {
 }
 window.push = function (key) { __push(key); if (key === "meetings") $("#dock").classList.remove("away"); };
 window.pop = function () { __pop(); if (S.stack[S.stack.length - 1] === "meetings") $("#dock").classList.remove("away"); };
+/* real versions live in v5.js, which loads after this file; v4 boots first */
+function renderManage() {}
+function renderNotifs() {}
 function renderAll() {
-  const keep = ["city", "plans", "feed", "profile", "notifs", "detail", "meetings"].map((id) => { const el = $("#" + id), y = el.scrollTop; return () => (el.scrollTop = y); });
-  renderCity(); renderMap(); renderPlans(); renderFeed(); renderProfile(); renderNotifs(); renderMeetings();
-  const top = S.stack[S.stack.length - 1]; if (top && top.startsWith("m:")) renderDetail(top.slice(2));
+  const keep = ["city", "plans", "friends", "profile", "notifs", "detail", "meetings", "manage"].map((id) => { const el = $("#" + id), y = el.scrollTop; return () => (el.scrollTop = y); });
+  renderCity(); renderMap(); renderPlans(); renderFriends(); renderProfile(); renderNotifs(); renderMeetings(); renderManage();
+  const top = [...S.stack].reverse().find((k) => k.startsWith("m:")); if (top) renderDetail(top.slice(2));
   keep.forEach((k) => k());
 }
 
@@ -86,9 +89,9 @@ function bigCard(m) {
     <div class="vb-b"><div class="vb-t"><h3>${esc(m.title)}</h3><div>${di("n-plans", 18)}<span>${dayLabel(m)} · ${m.s}</span></div><div>${di("users", 18)}<span>${n ? seatsWord(n) + " свободно" : "Мест нет"}</span></div></div>${avStack(goingList(m), 30, "#fff", 12)}</div></article>`;
 }
 function renderMeetings() {
-  const list = filtered().sort(byTime).filter((m) => S.mq === "all" || m.cat === S.mq);
+  const list = (S.mfr ? friendMeets() : filtered().sort(byTime)).filter((m) => S.mq === "all" || m.cat === S.mq);
   $("#meetings").innerHTML = `<div class="v-page">
-    <header class="vm-head"><h1>Встречи</h1><button class="n-ib" data-act="msearch" aria-label="Поиск">${di("search", 24)}</button></header>
+    <header class="vm-head"><h1>${S.mfr ? "Встречи друзей" : "Встречи"}</h1><button class="n-ib" data-act="msearch" aria-label="Поиск">${di("search", 24)}</button></header>
     <div class="vm-chips"><div>${MQ.map(([v, l]) => `<button data-mq="${v}" aria-pressed="${S.mq === v}">${l}</button>`).join("")}</div><button class="n-ib sm" data-act="filters" aria-label="Фильтры">${di("sliders", 20)}</button></div>
     <div class="vm-list">${list.map(bigCard).join("") || `<div class="empty"><b>Ничего не нашли</b>Выбери другую категорию.</div>`}</div>
     <div class="spacer"></div></div>`;
@@ -127,31 +130,31 @@ function renderMap() {
 }
 
 /* ---------- plans ---------- */
-const reqCount = (m) => S.notifs.filter((n) => n.kind === "request" && n.m === m.id && n.state !== "done").length;
+const reqCount = (m) => SVC.counts(m.id).requests;
 const shortDate = (m) => { const [d, mo] = m.date.split(" "); return `${d} ${mo.slice(0, 3)}`; };
 const dateGroup = (m) => (m.day === "today" ? "Сегодня" : m.day === "tomorrow" ? "Завтра" : m.day === "past" ? m.date : `${m.date.startsWith("19") ? "Суббота" : "Воскресенье"}, ${m.date}`);
 function pcCompact(m, tab) {
   const st = status(m), g = goingList(m), recap = tab !== "arch" && m.day === "past" && isMine(m);
   return `<article class="v-pc" data-open="${m.id}" role="button" tabindex="0"><span class="pc-th">${imgOf(m)}</span><div class="pc-tx"><b>${esc(m.title)}</b><span class="pc-s"><em>${m.s}</em> · ${m.district}${m.day === "weekend" || tab === "arch" ? "" : ""}</span>
-    ${recap ? `<button class="pc-rc" data-recap="${m.id}">Создать Recap ›</button>` : `<span class="pc-a">${avStack(g.length ? g : m.going, 20, "#fff", 11, 3)}${moreN(m)}${st === "wait" ? '<span class="pc-wait">Ждём ответа</span>' : ""}</span>`}</div></article>`;
+    ${recap ? `<button class="pc-rc" data-recap="${m.id}">Создать Recap ›</button>` : `<span class="pc-a">${avStack(g, 20, "#fff", 11, 3)}${moreN(m)}${st === "wait" ? '<span class="pc-wait">Ждём ответа</span>' : st === "queue" ? `<span class="pc-wait">В очереди · ${ordinal(SVC.queuePosition(m.id, "me"))}</span>` : ""}</span>`}</div></article>`;
 }
 function pcFeature(m, tab) {
   const g = goingList(m), reqs = reqCount(m), left = freeSeats(m);
   const when = tab === "arch" ? `${shortDate(m)} · ${m.s}` : `${dayLabel(m)} · ${m.s}`;
-  const sub = tab === "host" ? `${m.district} · ${left ? "осталось " + seatsWord(left) : "мест нет"}` : tab === "arch" ? m.district : m.point;
-  const btn = tab === "going" ? `<button class="pf-btn" data-act="chat">Чат встречи</button>` : tab === "host" ? `<button class="pf-btn" data-act="notifs">Открыть заявки</button>` : `<button class="pf-btn" data-recap="${m.id}">Создать Recap</button>`;
+  const sub = tab === "host" ? m.district : tab === "arch" ? m.district : m.point;
+  const btn = tab === "going" ? `<button class="pf-btn" data-act="chat">Чат встречи</button>` : tab === "host" ? `<button class="pf-btn" data-manage="${m.id}:${reqs ? "requests" : "going"}">${reqs ? "Открыть заявки" : "Участники"}</button>` : `<button class="pf-btn" data-recap="${m.id}">Создать Recap</button>`;
   return `<article class="v-pf"><div class="pf-img" data-open="${m.id}">${imgOf(m)}${tab === "host" && reqs ? `<span class="pf-badge">${reqs} ${plural(reqs, "заявка", "заявки", "заявок")}</span>` : ""}</div>
-    <div class="pf-b"><span class="pf-d">${when}</span><h2 data-open="${m.id}">${esc(m.title)}</h2><span class="pf-s">${esc(sub)}</span><div class="pf-av">${avStack(g.length ? g : m.going, 24, "#fff", 11, 3)}${moreN(m)}</div>${btn}
+    <div class="pf-b"><span class="pf-d">${when}</span><h2 data-open="${m.id}">${esc(m.title)}</h2><span class="pf-s">${esc(sub)}</span>${tab === "host" ? `<span class="pf-seats">${di("users", 18, 1.8)}${left ? "Свободно " + seatsWord(left) : "Мест нет"}</span>` : ""}<div class="pf-av">${avStack(g, 24, "#fff", 11, 3)}${moreN(m)}</div>${btn}
       ${tab === "host" ? `<div class="pf-links"><button data-act="chat">${di("chat", 20)}Чат в WhatsApp</button><button data-share="${m.id}">${di("link", 20)}Позвать друга</button></div>` : ""}</div></article>`;
 }
 function renderPlans() {
-  const going = all().filter((m) => m.day !== "past" && !isMine(m) && (S.inn.has(m.id) || S.pend.has(m.id))).sort(byTime);
+  const going = all().filter((m) => m.day !== "past" && !isMine(m) && ["in", "wait", "queue"].includes(status(m))).sort(byTime);
   const host = all().filter((m) => m.day !== "past" && isMine(m)).sort(byTime);
   const pastMine = all().filter((m) => m.day === "past" && isMine(m));
   const arch = all().filter((m) => m.day === "past").sort((a, b) => (isMine(b) - isMine(a)));
   const tab = S.seg;
   let feat = null, rest = [];
-  if (tab === "going") { feat = going.find((m) => S.inn.has(m.id)) || going[0]; rest = going.filter((m) => m !== feat); }
+  if (tab === "going") { feat = going.find((m) => status(m) === "in") || going[0]; rest = going.filter((m) => m !== feat); }
   else if (tab === "host") { feat = host[0]; rest = host.slice(1).concat(pastMine); }
   else { feat = arch[0]; rest = arch.slice(1); }
   const groups = []; rest.forEach((m) => { const k = dateGroup(m); let g = groups.find((x) => x[0] === k); if (!g) groups.push((g = [k, []])); g[1].push(m); });
@@ -164,110 +167,78 @@ function renderPlans() {
     <div class="spacer"></div></div>`;
 }
 
-/* ---------- feed ---------- */
-function attach(p) {
-  const m = p.m && M(p.m), cat = m ? m.cat : p.cat, ico = di(CATI[cat], 22);
-  if (m) {
-    const st = status(m), n = freeSeats(m);
-    const btn = st === "in" ? `<button class="fp-btn" data-open="${m.id}">${di("check", 22)}Ты идёшь</button>` : st === "wait" ? `<button class="fp-btn" data-open="${m.id}">Ждём ответа</button>` : n ? `<button class="fp-btn pri" data-join="${m.id}">Я с вами</button>` : `<button class="fp-btn" data-open="${m.id}">Мест нет</button>`;
-    return `<div class="fp-att"><button class="fp-t" data-open="${m.id}"><b>${ico}<span>${esc(m.title)}</span></b><small>${dayLabel(m)} ${m.s} · ${m.district}</small></button>${btn}</div>`;
-  }
-  return `<div class="fp-att"><div class="fp-t"><b>${ico}<span>${esc(p.label.split(" · ")[0])}</span></b><small>${esc(p.label.split(" · ")[1] || "Прошла")}</small></div><button class="fp-btn" data-want="${p.id}">Хочу тоже</button></div>`;
+/* ---------- friends (Claude Design: Friends / FriendsEmpty) ---------- */
+S.mfr = false; /* «Все встречи друзей» mode of the meetings screen */
+const isFriend = (id) => S.follow.has(id);
+const friendsIn = (m) => SVC.goingIds(m.id).filter(isFriend);
+const friendMeets = () => all().filter((m) => m.day !== "past" && !isMine(m) && SVC.canView("me", m.id) && friendsIn(m).length).sort(byTime);
+const peopleIn = (m) => SVC.goingIds(m.id).filter((id) => id !== "me" && id !== "drop" && who(id));
+const recMeets = () => all().filter((m) => m.day !== "past" && !isMine(m) && status(m) === "none" && SVC.canView("me", m.id) && freeSeats(m) > 0 && peopleIn(m).length)
+  .sort((x, y) => goingList(y).length - goingList(x).length || byTime(x, y)).slice(0, 2);
+/* «Данияр и 2 друга идут» / «Тимур идёт»; word = [1, 2-4, 5+] */
+const goesText = (ids, w) => { const n = ids.length - 1, nm = who(ids[0]).name; return n < 1 ? `${nm} идёт` : `${nm} и ${n} ${plural(n, w[0], w[1], w[2])} идут`; };
+const FRIEND_W = ["друг", "друга", "друзей"], PEOPLE_W = ["человек", "человека", "человек"];
+const miniAvs = (ids) => `<span class="fr-avs" aria-hidden="true">${ids.slice(0, 3).map((id) => `<b style="background:${who(id).tone}">${esc(who(id).name[0])}</b>`).join("")}</span>`;
+function frCard(m, ids, w) {
+  const st = status(m);
+  const act = st === "in" ? `<span class="fr-in">${di("check", 16, 2.2, "color:#BF3F1B")}Ты идёшь</span>`
+    : st === "wait" ? `<span class="fr-in">Ждём ответа</span>`
+    : st === "queue" ? `<span class="fr-in">В очереди</span>`
+    : st === "out" ? `<span class="fr-in">Недоступно</span>`
+    : freeSeats(m) || m.approvalRequired ? `<button class="fr-go" data-going="${m.id}" aria-label="Иду: ${esc(m.title)}">Иду</button>` : `<button class="fr-go wide" data-going="${m.id}" aria-label="Встать в очередь: ${esc(m.title)}">В очередь</button>`;
+  return `<article class="fr-card" data-open="${m.id}" role="button" tabindex="0" aria-label="${esc(m.title)}">
+    <div class="fr-top"><span class="fr-th">${imgOf(m)}</span><div class="fr-tx"><b>${esc(m.title)}</b><span><em>${dayLabel(m)} · ${m.s}</em> · ${esc(m.district)}</span></div>${act}</div>
+    <div class="fr-who">${miniAvs(ids)}<span>${esc(goesText(ids, w))}</span></div></article>`;
 }
-function postHtml(p) {
-  const a = who(p.by), liked = S.liked.has(p.id), likes = p.likes + (liked ? 1 : 0);
-  return `<article class="fp"><div class="fp-by"><span class="fp-av" style="background:${a.tone}">${esc(a.name[0])}</span><div><b>${esc(a.full)}</b></div></div>
-    <div class="fp-pic"><img src="photos/${p.photo === "bauyrsaki.jpg" ? "breakfast.jpg" : p.photo}" alt=""></div>${attach(p)}
-    <div class="fp-bar"><button class="${liked ? "liked" : ""}" data-like="${p.id}" aria-pressed="${liked}" aria-label="Нравится">${di("heart", 24)}${likes}</button><button data-act="comments" aria-label="Комментарии">${di("chat", 24)}${p.comments}</button><button data-share="${p.m || ""}" aria-label="Поделиться" style="margin-left:auto">${di("share", 24)}</button></div>
-    <p class="fp-tx"><b>${esc(a.name)}</b> ${esc(p.text)}</p></article>`;
+const FR_ART = `<svg width="132" height="88" viewBox="0 0 132 88" aria-hidden="true"><circle cx="66" cy="44" r="40" fill="#FFF0DF"/><circle cx="50" cy="46" r="22" fill="#FFC4B5"/><circle cx="82" cy="46" r="22" fill="#D4C3F4" stroke="#FFFCF8" stroke-width="3"/><g fill="#511A4E"><circle cx="43" cy="42" r="2.2"/><circle cx="57" cy="42" r="2.2"/><circle cx="75" cy="42" r="2.2"/><circle cx="89" cy="42" r="2.2"/></g><g fill="none" stroke="#511A4E" stroke-width="2" stroke-linecap="round"><path d="M44 52q6 5 12 0"/><path d="M76 52q6 5 12 0"/></g><circle cx="108" cy="22" r="6" fill="#FF7456"/><circle cx="20" cy="64" r="4" fill="#FFD36B"/></svg>`;
+function renderFriends() {
+  const ids = Object.keys(PEOPLE).filter((id) => id !== "me" && id !== "drop");
+  const fm = friendMeets(), empty = !S.follow.size || !fm.length;
+  let top;
+  if (!empty) {
+    top = `<section class="fr-sec"><h2>Куда идут друзья</h2><div class="fr-list">${fm.slice(0, 3).map((m) => frCard(m, friendsIn(m), FRIEND_W)).join("")}</div>
+      <button class="fr-all" data-act="friendmeets">Все встречи друзей${di("chevr", 18, 2.2)}</button></section>`;
+  } else {
+    const rec = recMeets();
+    top = `<section class="fr-empty">${FR_ART}<h2>Пока здесь тихо</h2><p>Подпишись на людей, чтобы видеть, куда они идут</p><button class="fr-find" data-act="findpeople">Найти людей</button></section>
+      ${rec.length ? `<section class="fr-sec"><h2>Рекомендуем встречи</h2><div class="fr-list">${rec.map((m) => frCard(m, peopleIn(m), PEOPLE_W)).join("")}</div></section>` : ""}`;
+  }
+  const q = S.pq.trim().toLowerCase();
+  let list = S.pf === "subs" ? ids.filter((id) => S.follow.has(id)) : S.pf === "fol" ? [...S.followers] : ids.filter((id) => !S.follow.has(id));
+  if (q) list = list.filter((id) => (who(id).full + " " + who(id).bio).toLowerCase().includes(q));
+  const none = { rec: ["Вы подписаны на всех", "Новые люди появятся здесь."], subs: ["Вы пока ни на кого не подписаны", "Найдите людей во вкладке «Рекомендуем»."], fol: ["Пока нет подписчиков", "Позовите друзей на встречу, и они подпишутся."] }[S.pf];
+  let inner;
+  if (S.pf === "rec" && !q) {
+    const a = list.filter((id) => S.followers.has(id)), b = list.filter((id) => !S.followers.has(id));
+    inner = (a.length ? `<div class="v-grp"><span>Подписаны на тебя</span>${a.map(personRow).join("")}</div>` : "") + (b.length ? `<div class="v-grp"><span>Могут быть интересны</span>${b.map(personRow).join("")}</div>` : "");
+  } else inner = list.length ? `<div class="v-grp">${list.map(personRow).join("")}</div>` : "";
+  $("#friends").innerHTML = `<div class="fr-page">
+    <header class="fr-head"><h1>Друзья</h1><button class="fr-sb" data-act="friendsearch" aria-label="Поиск"><span>${di("search", 22)}</span></button></header>
+    ${top}
+    <section class="fr-sec" id="fr-people"><h2>Люди</h2>
+      <label class="fr-search">${di("search", 22)}<input id="pq" type="search" placeholder="Найти человека" value="${esc(S.pq)}" aria-label="Поиск людей"></label>
+      <div class="seg3" role="group" aria-label="Список">${[["rec", "Рекомендуем"], ["subs", "Подписки"], ["fol", "Подписчики"]].map(([v, l]) => `<button data-pf="${v}" aria-pressed="${S.pf === v}">${l}</button>`).join("")}</div>
+      ${inner || `<div class="empty"><b>${q ? "Никого не нашли" : none[0]}</b>${q ? "Попробуйте другое имя." : none[1]}</div>`}</section>
+    <div class="spacer"></div></div>`;
 }
 function personRow(id) {
   const p = who(id), me = S.follow.has(id);
   return `<article class="v-pr"><span class="pr-av" style="background:${p.tone}">${esc(p.name[0])}</span><div class="pr-tx"><b>${esc(p.name)}</b><span>${esc(p.bio)}</span><small>${S.followers.has(id) ? (p.g === "f" ? "Подписана на вас" : "Подписан на вас") : mutualText(p.mutual)}</small></div>
     <button class="pr-btn ${me ? "on" : ""}" data-follow="${id}" aria-pressed="${me}">${me ? "Вы подписаны" : "Подписаться"}</button></article>`;
 }
-function renderFeed() {
-  const ids = Object.keys(PEOPLE).filter((id) => id !== "me" && id !== "drop");
-  const posts = POSTS.filter((p) => S.follow.has(p.by));
-  const nf = ids.filter((id) => S.follow.has(id)).length;
-  const tabs = `<div class="ft-tabs" role="group" aria-label="Лента">${[["subs", "Лента"], ["people", "Люди"]].map(([v, l]) => `<button data-fseg="${v}" aria-pressed="${S.fseg === v}">${l}<i></i></button>`).join("")}</div>`;
-  let body;
-  if (S.fseg === "subs") {
-    body = posts.length ? posts.map(postHtml).join("") : `<div class="empty"><b>${nf ? "Пока нет постов" : "Лента пуста"}</b>${nf ? "Люди, на которых вы подписаны, ещё ничего не публиковали." : "Подпишитесь на людей, и их встречи появятся здесь."}<br><br><button class="btn btn-primary" data-pfgo="rec">Найти людей</button></div>`;
-  } else {
-    const q = S.pq.trim().toLowerCase();
-    let list = S.pf === "subs" ? ids.filter((id) => S.follow.has(id)) : S.pf === "fol" ? [...S.followers] : ids.filter((id) => !S.follow.has(id));
-    if (q) list = list.filter((id) => (who(id).full + " " + who(id).bio).toLowerCase().includes(q));
-    const empty = { rec: ["Вы подписаны на всех", "Новые люди появятся здесь."], subs: ["Вы пока ни на кого не подписаны", "Найдите людей во вкладке «Рекомендуем»."], fol: ["Пока нет подписчиков", "Позовите друзей на встречу, и они подпишутся."] }[S.pf];
-    let inner;
-    if (S.pf === "rec" && !q) {
-      const a = list.filter((id) => S.followers.has(id)), b = list.filter((id) => !S.followers.has(id));
-      inner = (a.length ? `<div class="v-grp"><span>Подписаны на тебя</span>${a.map(personRow).join("")}</div>` : "") + (b.length ? `<div class="v-grp"><span>Могут быть интересны</span>${b.map(personRow).join("")}</div>` : "");
-    } else inner = list.length ? `<div class="v-grp">${list.map(personRow).join("")}</div>` : "";
-    body = `<div class="fp-search">${di("search", 22)}<input id="pq" type="search" placeholder="Найти человека" value="${esc(S.pq)}" aria-label="Поиск людей"></div>
-      <div class="seg3" role="group" aria-label="Список">${[["rec", "Рекомендуем"], ["subs", "Подписки"], ["fol", "Подписчики"]].map(([v, l]) => `<button data-pf="${v}" aria-pressed="${S.pf === v}">${l}</button>`).join("")}</div>
-      ${inner || `<div class="empty"><b>${q ? "Никого не нашли" : empty[0]}</b>${q ? "Попробуйте другое имя." : empty[1]}</div>`}`;
-  }
-  $("#feed").innerHTML = `<div class="v-page nopad">${tabs}<div class="${S.fseg === "subs" ? "fp-list" : "pp-list"}">${body}</div><div class="spacer"></div></div>`;
+const imGoing = (id) => join(id); /* the server decides: going / requested / waitlisted */
+function focusPeople(reset) {
+  if (reset) { S.pf = "rec"; S.pq = ""; renderFriends(); }
+  const sc = $("#friends"), sec = $("#fr-people"); if (!sc || !sec) return;
+  sc.scrollTo({ top: sec.offsetTop - 16, behavior: "smooth" });
+  const q = $("#pq"); q && q.focus({ preventScroll: true });
 }
 
 /* ---------- notifications ---------- */
-function renderNotifs() {
-  const unread = S.notifs.filter((n) => n.unread).length;
-  const title = (n) => {
-    const m = n.m && M(n.m), p = n.who && who(n.who);
-    if (n.kind === "request") return n.state === "done" ? `Ты ${n.state2 === "no" ? "отклонил" : "принял"} ${esc(p.name)}` : `${esc(p.name)} хочет пойти`;
-    if (n.kind === "accepted") return `${esc(p.name)} принял тебя`;
-    if (n.kind === "reminder") return "Через 2 часа начало";
-    if (n.kind === "achievement") return "Новое достижение";
-    if (n.kind === "drop") return "Weekend Drop";
-    if (n.kind === "follow") return `${esc(p.name)} подписал${p.g === "f" ? "ась" : "ся"} на тебя`;
-    return n.text || "";
-  };
-  const sub = (n) => {
-    const m = n.m && M(n.m);
-    if (n.kind === "request" || n.kind === "accepted") return `«${esc(m.title)}» · ${n.t}`;
-    if (n.kind === "reminder") return `«${esc(m.title)}» в ${m.s} · ${n.t}`;
-    if (n.kind === "achievement") return `«Первый шаг» · ${n.t}`;
-    if (n.kind === "drop") return `7 планов на выходные в Алматы · ${n.t}`;
-    return n.t;
-  };
-  const icon = (n) => n.who ? `<span class="nt-ic" style="background:${who(n.who).tone};font-weight:600;font-size:17px">${esc(who(n.who).name[0])}</span>`
-    : n.kind === "reminder" ? `<span class="nt-ic" style="background:#FFC4B5">${di("bell2", 22)}</span>`
-    : n.kind === "achievement" ? `<span class="nt-ic" style="background:#FFE3DA">${di("route", 22)}</span>` : `<span class="nt-ic sq"><img src="photos/logo-mark.png" alt=""></span>`;
-  const acts = (n) => n.kind === "request" && n.state !== "done" ? `<div class="nt-acts"><button class="nt-yes" data-nreq="${n.id}:yes">Принять</button><button class="nt-no" data-nreq="${n.id}:no">Отклонить</button></div>`
-    : n.kind === "follow" ? `<div class="nt-acts"><button class="nt-no" data-follow="${n.who}" style="color:#BF3F1B">${S.follow.has(n.who) ? "Вы подписаны" : "Подписаться в ответ"}</button></div>` : "";
-  const grp = (g, label) => { const l = S.notifs.filter((n) => n.group === g); return l.length ? `<div class="nt-g"><span>${label}</span>${l.map((n) => `<div class="nt ${n.unread ? "un" : ""}">${icon(n)}<div class="nt-b"><b>${title(n)}</b><small>${sub(n)}</small>${acts(n)}</div>${n.unread ? '<i class="nt-dot" aria-label="Непрочитано"></i>' : ""}</div>`).join("")}</div>` : ""; };
-  $("#notifs").innerHTML = `<div class="nt-page"><div class="nt-top"><button class="nt-back" data-act="back" aria-label="Назад">${di("back", 24)}</button><button class="nt-all" data-act="readall">Прочитать все</button></div>
-    <h1>Уведомления</h1><span class="nt-cnt">${unread ? `${unread} ${plural(unread, "новое", "новых", "новых")}` : "Всё прочитано"}</span>
-    <div class="nt-groups">${grp("today", "Сегодня")}${grp("yday", "Вчера")}${grp("earlier", "Раньше")}</div><div class="spacer"></div></div>`;
-}
+/* renderNotifs: see v5.js (participation notifications) */
 
 /* ---------- detail ---------- */
-function renderDetail(id) {
-  const m = M(id), st = status(m), n = freeSeats(m), g = goingList(m), host = who(m.host);
-  const reveal = st === "in" || st === "host", dl = dayLabel(m);
-  $("#detail").innerHTML = `<div class="dv-hero">${imgOf(m)}<i class="vc-top"></i>
-      <div class="dv-top"><button class="dv-ib" data-act="back" aria-label="Назад">${di("back", 24)}</button><span class="grow"></span><button class="dv-ib" data-share="${m.id}" aria-label="Поделиться">${di("share", 24)}</button><button class="dv-ib" data-save="${m.id}" aria-label="В избранное">${di("heart", 24)}</button></div>
-      <span class="dv-cat">${di(CATI[m.cat], 20)}${esc(CAT[m.cat].name)}</span></div>
-    <main class="dv-main">
-      <h1>${esc(m.title)}</h1>
-      <div class="dv-host"><span class="dv-hav" style="background:${host.tone}">${esc(host.name[0])}</span><div><b>${esc(host.name)}</b><span>${m.type === "event" ? "Подборка выходных" : "Организатор · 12 встреч"}</span></div>${m.host !== "me" && m.host !== "drop" ? `<button class="dv-fol ${S.follow.has(m.host) ? "" : "pri"}" data-follow="${m.host}">${S.follow.has(m.host) ? "Вы подписаны" : "Подписаться"}</button>` : ""}</div>
-      <div class="dv-info">
-        <div><span class="dv-i">${di("clock", 22)}</span><div><b>${dl === "Сегодня" || dl === "Завтра" ? dl + ", " : ""}${m.date}</b><small>${m.s} — ${m.e}</small></div></div>
-        <div><span class="dv-i">${di(reveal ? "pin" : "lock", 22)}</span><div><b>${reveal ? esc(m.point) : m.district + " район"}</b><small>${reveal ? m.district + " район" : "Точка сбора откроется после отклика"}</small></div></div>
-        <div><span class="dv-i">${di("users", 22)}</span><div><b>Идут ${g.length} из ${m.seats}</b><small>${n ? "Осталось " + seatsWord(n) : "Мест нет"}</small></div>${avStack(g.slice(-3), 32, "#FFFCF8", 13)}</div>
-      </div>
-      <div class="dv-about"><h2>О встрече</h2><p>${esc(m.desc)}</p></div>
-      <div class="dv-links">${st === "in" ? `<button data-act="chat">Чат встречи</button>` : ""}<button data-act="report" style="color:#6B4A68">Пожаловаться</button></div>
-      <div style="height:130px"></div></main>`;
-  let cta;
-  if (st === "host") cta = `<button class="btn btn-gray btn-block" data-share="${m.id}">Позвать друзей</button>`;
-  else if (st === "in") cta = `<button class="btn btn-dark btn-block" data-leave="${m.id}">${di("check", 22, 2.2)}Ты с нами</button>`;
-  else if (st === "wait") cta = `<button class="btn btn-gray btn-block" data-leave="${m.id}">Ждём ответа</button>`;
-  else cta = n ? `<button class="btn btn-primary btn-block" data-join="${m.id}">Я с вами</button>` : `<button class="btn btn-gray btn-block" disabled>Мест нет</button>`;
-  $("#cta").innerHTML = cta;
-}
+/* renderDetail: see v5.js (guest button states, organiser block) */
 
 /* ---------- filters / create ---------- */
 function buildFilters() {
@@ -279,25 +250,7 @@ function buildFilters() {
   updShow(); $("#fbody").scrollTop = sc;
 }
 function refreshFilters() { buildFilters(); renderCity(); renderMap(); renderMeetings(); }
-function openCreate(pre = {}) {
-  S.draft = { cat: "dog", title: "", day: "today", time: "18:00", district: "Бостандыкский", point: "", seats: 3, who: "all", invite: false, open: "", ...pre };
-  const d = S.draft;
-  $("#cbody").innerHTML = `<h1 class="c-h1">Куда зовёшь?</h1>
-    <div class="chips c-cats">${CATS.map((c) => `<button class="chip accent" data-ccat="${c.id}" aria-pressed="${d.cat === c.id}">${di(CATI[c.id], 20)}${c.name}</button>`).join("")}</div>
-    <label class="field input c-name"><small>Название</small><span class="row"><input id="c-title" data-f="title" type="text" maxlength="60" value="${esc(d.title)}" placeholder="Например, на прогулку со шпицем" autocomplete="off"><span class="cnt" id="c-cnt">${d.title.length}/60</span></span></label>
-    <div class="fgroup">
-      <button class="field" data-cexp="when"><span class="tx"><span class="a">Когда</span></span><span class="val" id="v-when"></span>${di("chevr", 20, 2)}</button>
-      <div class="panel" id="p-when" hidden><div class="seg">${[["today", "Сегодня"], ["tomorrow", "Завтра"], ["weekend", "Выходные"]].map(([v, l]) => `<button data-cday="${v}" aria-pressed="${d.day === v}">${l}</button>`).join("")}</div><input class="timein" id="c-time" data-f="time" type="time" value="${d.time}" aria-label="Время"></div>
-      <button class="field" data-cexp="dist"><span class="tx"><span class="a">Район</span></span><span class="val" id="v-dist"></span>${di("chevr", 20, 2)}</button>
-      <div class="panel" id="p-dist" hidden><div class="chips wrap">${DISTRICTS.slice(1).map((x) => `<button class="chip" data-cdist="${x}" aria-pressed="${d.district === x}">${x}</button>`).join("")}</div></div>
-      <button class="field" data-cexp="point"><span class="tx"><span class="a">Точка сбора</span><span class="b">Видна только принятым</span></span><span class="val" id="v-point"></span>${di("chevr", 20, 2)}</button>
-      <div class="panel" id="p-point" hidden><label class="field input" style="padding:0;border:0"><input id="c-point" data-f="point" type="text" value="${esc(d.point)}" placeholder="Адрес или название места" autocomplete="off"></label></div>
-      <div class="field"><span class="tx"><span class="a">Сколько мест</span><span class="b">Не считая тебя</span></span><span class="stepper"><button data-cstep="-1" aria-label="Меньше мест">${di("minus", 24)}</button><output id="c-seats">${d.seats}</output><button data-cstep="1" aria-label="Больше мест">${di("plus", 24)}</button></span></div></div>
-    <div class="flabel">Кого зовёшь</div><div class="seg" style="margin-bottom:8px">${[["all", "Всех"], ["m", "Мужчин"], ["f", "Женщин"]].map(([v, l]) => `<button data-cwho="${v}" aria-pressed="${d.who === v}">${l}</button>`).join("")}</div>
-    <div class="fgroup"><div class="field" style="min-height:64px;border:0"><span class="tx"><span class="a">Только по приглашению</span><span class="b">Не покажем в ленте и на карте</span></span><button class="switch" role="switch" aria-checked="${d.invite}" aria-label="Только по приглашению" data-cinv></button></div></div>
-    <button class="btn btn-primary btn-block" id="c-go" data-act="publish">Позвать компанию</button>`;
-  fillCreateVals(); setGo(); openSheet("#create");
-}
+/* openCreate: see v5.js (seats, approval, photo, visibility) */
 
 /* ---------- extra actions ---------- */
 document.addEventListener("click", (e) => {
@@ -305,7 +258,11 @@ document.addEventListener("click", (e) => {
   const d = t.dataset;
   if (d.mall !== undefined) { S.f.when = "any"; S.f.who = "all"; renderAll(); return; }
   if (d.mq) { S.mq = d.mq; renderMeetings(); return; }
-  if (d.act === "meetings") { push("meetings"); return; }
+  if (d.act === "meetings") { S.mfr = false; renderMeetings(); push("meetings"); return; }
+  if (d.act === "friendmeets") { S.mfr = true; renderMeetings(); push("meetings"); return; }
+  if (d.act === "friendsearch") { focusPeople(false); return; }
+  if (d.act === "findpeople") { focusPeople(true); return; }
+  if (d.going) { imGoing(d.going); return; }
   if (d.act === "msearch") { toast("Поиск пока не нарисован", "info"); return; }
 });
 renderAll(); setTab(S.tab);
@@ -315,7 +272,7 @@ renderAll(); setTab(S.tab);
   if (a === "create") { closeSheets(); openCreate(); }
   if (a === "filters") { buildFilters(); }
   if (a === "host" || a === "archive" || a === "going") { S.seg = a === "host" ? "host" : a === "archive" ? "arch" : "going"; renderPlans(); setTab("plans"); }
-  if (a === "people") { S.fseg = "people"; renderFeed(); setTab("feed"); }
+  if (a === "people" || a === "friends") setTab("friends");
 })();
 
 /* fit the phone frame into any desktop window */

@@ -1,9 +1,9 @@
 /* «Ты с нами?» v2 prototype. Plain JS. Data: data.js, icons: icons.js (Phosphor). */
 const S = {
-  tab: "city", stack: [], seg: "going", fseg: "subs", theme: "coral",
+  tab: "city", stack: [], seg: "going", theme: "coral",
   f: { who: "all", when: "any", districts: new Set(), cats: new Set(), q: "" },
-  inn: new Set(MY_START.in), pend: new Set(MY_START.pending), created: [],
-  follow: new Set(["artur", "zhenya", "alina"]), followers: new Set(["timur", "madina"]), pf: "rec", pq: "", liked: new Set(), notifs: JSON.parse(JSON.stringify(NOTIFS)),
+  created: [],
+  follow: new Set(["artur", "zhenya", "alina"]), followers: new Set(["timur", "madina", "zhenya", "artur"]), pf: "rec", pq: "", notifs: JSON.parse(JSON.stringify(NOTIFS)),
   map: { x: -195, y: -110, sel: "m1", open: false }, draft: null, sheetFor: null, recapOf: "m10",
 };
 const $ = (s, r = document) => r.querySelector(s);
@@ -15,9 +15,10 @@ const all = () => S.created.concat(MEETINGS);
 const M = (id) => all().find((m) => m.id === id);
 const who = (id) => PEOPLE[id];
 const isMine = (m) => m.host === "me";
-const status = (m) => (isMine(m) ? "host" : S.inn.has(m.id) ? "in" : S.pend.has(m.id) ? "wait" : "none");
-const goingList = (m) => m.going.concat(S.inn.has(m.id) ? ["me"] : []);
-const freeSeats = (m) => Math.max(0, m.seats - goingList(m).length);
+/* participation state of "me": host | in (going) | wait (requested) | queue (waitlisted) | out (declined / removed) | none. All data comes from SVC. */
+const status = (m) => { if (isMine(m)) return "host"; const p = SVC.statusOf(m.id, "me"); return !p ? "none" : p === "going" ? "in" : p === "requested" ? "wait" : p === "waitlisted" ? "queue" : "out"; };
+const goingList = (m) => SVC.goingIds(m.id); /* organiser first; the organiser takes a seat */
+const freeSeats = (m) => SVC.counts(m.id).free;
 const seatsText = (n) => (n <= 0 ? "Мест нет" : `${n} своб.`);
 const dayLabel = (m) => ({ today: "Сегодня", tomorrow: "Завтра", weekend: m.date.startsWith("19") ? "Сб" : "Вс", past: "Вчера" }[m.day]);
 const when = (m) => `${dayLabel(m)}, ${m.s}`;
@@ -39,6 +40,7 @@ function catPic(c, cls = "") {
 /* ---------- filters ---------- */
 function passes(m) {
   const f = S.f;
+  if (!SVC.canView("me", m.id)) return false; /* friends-only meetings of people who are not my friends */
   if (m.day === "past") return false;
   if (f.who !== "all" && who(m.host).g !== f.who && m.who !== "all") return false;
   if (f.who !== "all" && m.who === "all" && who(m.host).g !== f.who && who(m.host).g !== "x") return false;
@@ -132,48 +134,9 @@ function renderPlans() {
     <div class="spacer"></div>`;
 }
 
-/* ---------- feed ---------- */
-function attach(p) {
-  const m = p.m && M(p.m);
-  if (m) {
-    const st = status(m), n = freeSeats(m);
-    const btn = st === "in" ? `<button class="btn btn-gray btn-sm" data-open="${m.id}">Ты идёшь</button>` : st === "wait" ? `<button class="btn btn-gray btn-sm" data-open="${m.id}">Ждём ответа</button>` : n ? `<button class="btn btn-primary btn-sm" data-join="${m.id}">Я с вами</button>` : `<button class="btn btn-gray btn-sm" data-open="${m.id}">Мест нет</button>`;
-    return `<div class="att"><button class="tx" data-open="${m.id}"><b>${emo(CAT[m.cat].emo)} ${esc(m.title)}</b><small>${dayLabel(m)} ${m.s} · ${m.district}</small></button>${btn}</div>`;
-  }
-  return `<div class="att"><div class="tx"><b>${emo(CAT[p.cat].emo)} ${esc(p.label.split(" · ")[0])}</b><small>${esc(p.label.split(" · ")[1] || "Прошла")}</small></div><button class="btn btn-tinted btn-sm" data-want="${p.id}">Хочу тоже</button></div>`;
-}
-function postHtml(p) {
-  const a = who(p.by), liked = S.liked.has(p.id), likes = p.likes + (liked ? 1 : 0);
-  return `<article class="post"><div class="by"><span class="av md" style="background:${a.tone}">${esc(a.name[0])}</span><div style="flex:1;min-width:0"><b>${esc(a.full)}</b><span>${p.t} · ${p.district}</span></div><button class="iconbtn" style="box-shadow:none;background:none" aria-label="Ещё">${ic("dots-three")}</button></div>
-    <div class="pic"><img src="photos/${p.photo}" alt=""></div>${attach(p)}
-    <div class="bar"><button class="${liked ? "liked" : ""}" data-like="${p.id}" aria-pressed="${liked}" aria-label="Нравится">${ic(liked ? "heart-fill" : "heart")}${likes}</button><button data-act="comments" aria-label="Комментарии">${ic("chat-circle")}${p.comments}</button><button data-share="${p.m || ""}" aria-label="Поделиться" style="margin-left:auto">${ic("export")}</button></div>
-    <p class="tx"><b>${esc(a.name)}</b> ${esc(p.text)}</p></article>`;
-}
+/* ---------- friends: see v4.js (renderFriends) ---------- */
+function renderFriends() {} /* real one lives in v4.js, which loads after this file */
 const mutualText = (n) => (n ? `${n} ${plural(n, "общий друг", "общих друга", "общих друзей")}` : "Новый в вашем городе");
-function personRow(id) {
-  const p = who(id), me = S.follow.has(id);
-  const label = me ? "Вы подписаны" : "Подписаться";
-  return `<div class="lrow person"><span class="av md" style="background:${p.tone}">${esc(p.name[0])}</span><span class="tx"><div class="t">${esc(p.full)}</div><div class="s">${esc(p.bio)}</div><div class="s2">${p.tags.map((t) => emo(t)).join(" ")} · ${S.followers.has(id) ? "Подписан на вас" : mutualText(p.mutual)}</div></span><button class="btn btn-sm ${me ? "btn-gray" : "btn-primary"}" data-follow="${id}" aria-pressed="${me}">${label}</button></div>`;
-}
-function renderFeed() {
-  const ids = Object.keys(PEOPLE).filter((id) => id !== "me" && id !== "drop");
-  const posts = POSTS.filter((p) => S.follow.has(p.by));
-  const nf = ids.filter((id) => S.follow.has(id)).length, nr = S.followers.size;
-  const tabs = `<div class="appbar flat"><div class="tabrow" role="group" aria-label="Лента">${[["subs", "Лента"], ["people", "Люди"]].map(([v, l]) => `<button data-fseg="${v}" aria-pressed="${S.fseg === v}">${l}</button>`).join("")}</div></div>`;
-  let body;
-  if (S.fseg === "subs") {
-    body = (posts.length ? posts.map(postHtml).join("") : `<div class="empty">${emo("👀")}<b>${nf ? "Пока нет постов" : "Лента пуста"}</b>${nf ? "Люди, на которых вы подписаны, ещё ничего не публиковали." : "Подпишитесь на людей, и их встречи появятся здесь."}<br><br><button class="btn btn-primary" data-pfgo="rec">Найти людей</button></div>`);
-  } else {
-    const q = S.pq.trim().toLowerCase();
-    let list = S.pf === "subs" ? ids.filter((id) => S.follow.has(id)) : S.pf === "fol" ? [...S.followers] : ids.filter((id) => !S.follow.has(id));
-    if (q) list = list.filter((id) => (who(id).full + " " + who(id).bio).toLowerCase().includes(q));
-    const empty = { rec: ["🎉", "Вы подписаны на всех", "Новые люди появятся здесь."], subs: ["🤷", "Вы пока ни на кого не подписаны", "Найдите людей во вкладке «Рекомендуем»."], fol: ["👋", "Пока нет подписчиков", "Позовите друзей на встречу, и они подпишутся."] }[S.pf];
-    body = `<div class="pad2"><label class="search flat2">${ic("magnifying-glass")}<input id="pq" type="search" placeholder="Найти человека" value="${esc(S.pq)}" aria-label="Поиск людей"></label></div>
-      <div class="seg" style="margin:10px 16px 4px" role="group" aria-label="Список">${[["rec", "Рекомендуем"], ["subs", "Подписки"], ["fol", "Подписчики"]].map(([v, l]) => `<button data-pf="${v}" aria-pressed="${S.pf === v}">${l}</button>`).join("")}</div>
-      ${list.length ? `<div class="list" style="margin-top:6px">${list.map(personRow).join("")}</div>` : `<div class="empty">${emo(q ? "🔍" : empty[0])}<b>${q ? "Никого не нашли" : empty[1]}</b>${q ? "Попробуйте другое имя." : empty[2]}</div>`}`;
-  }
-  $("#feed").innerHTML = `${tabs}${body}<div class="spacer"></div>`;
-}
 const followBtn = (id) => `<button class="btn btn-sm ${S.follow.has(id) ? "btn-gray" : "btn-tinted"}" data-follow="${id}" aria-pressed="${S.follow.has(id)}">${S.follow.has(id) ? "Вы подписаны" : "Подписаться"}</button>`;
 
 /* ---------- profile ---------- */
@@ -226,8 +189,8 @@ function renderDetail(id) {
 
 /* ---------- navigation ---------- */
 function renderAll() {
-  const keep = ["city", "plans", "feed", "profile", "notifs", "detail"].map((id) => { const el = $("#" + id), y = el.scrollTop; return () => (el.scrollTop = y); });
-  renderCity(); renderMap(); renderPlans(); renderFeed(); renderProfile(); renderNotifs();
+  const keep = ["city", "plans", "friends", "profile", "notifs", "detail"].map((id) => { const el = $("#" + id), y = el.scrollTop; return () => (el.scrollTop = y); });
+  renderCity(); renderMap(); renderPlans(); renderFriends(); renderProfile(); renderNotifs();
   const top = S.stack[S.stack.length - 1]; if (top && top.startsWith("m:")) renderDetail(top.slice(2));
   keep.forEach((k) => k());
 }
@@ -260,17 +223,11 @@ function openSheet(id) { $("#scrim").classList.add("on"); $(id).classList.add("o
 function closeSheets() { $$(".sheet").forEach((s) => { s.classList.remove("open"); s.style.transform = ""; }); $("#scrim").classList.remove("on"); }
 
 /* ---------- actions ---------- */
+const ordinal = (n) => `${n}-й`;
 function join(id) {
-  const m = M(id);
-  if (m.confirm) {
-    S.pend.add(id); toast("Заявка отправлена. Организатор ответит скоро", "paper-plane-tilt");
-    setTimeout(() => {
-      if (!S.pend.has(id)) return;
-      S.pend.delete(id); S.inn.add(id);
-      S.notifs.unshift({ id: "n" + Date.now(), kind: "accepted", who: m.host, m: id, t: "сейчас", unread: true, group: "today" });
-      renderAll(); toast(`${who(m.host).name} принял тебя. Точка сбора открыта`);
-    }, 4000);
-  } else { S.inn.add(id); toast("Ты в списке. Напомним за 2 часа"); }
+  const r = SVC.join("me", id);
+  if (!r.ok) { toast(r.message, "info"); renderAll(); return; }
+  toast(r.status === "going" ? "Ты в списке. Напомним за 2 часа" : r.status === "requested" ? "Заявка отправлена. Организатор ответит скоро" : `Встреча заполнена. Ты в очереди · ${ordinal(r.position)}`, r.status === "requested" ? "paper-plane-tilt" : "check");
   renderAll(); const b = $("#cta .btn"); b && b.classList.add("pop");
 }
 function openFilters() { buildFilters(); openSheet("#filters"); }
@@ -300,7 +257,7 @@ function openCreate(pre = {}) {
       <div class="panel" id="p-point" hidden><label class="field input" style="padding:0"><input id="c-point" data-f="point" type="text" value="${esc(d.point)}" placeholder="Адрес или название места" autocomplete="off"></label></div></div>
     <div class="fgroup"><div class="field"><span class="tx"><span class="a">Сколько мест</span><span class="b">Не считая тебя</span></span><span class="stepper"><button data-cstep="-1" aria-label="Меньше">${ic("minus")}</button><output id="c-seats">${d.seats}</output><button data-cstep="1" aria-label="Больше">${ic("plus")}</button></span></div></div>
     <div class="flabel">Кого зовёшь</div><div class="seg" style="margin-bottom:12px">${[["all", "Всех"], ["m", "Мужчин"], ["f", "Женщин"]].map(([v, l]) => `<button data-cwho="${v}" aria-pressed="${d.who === v}">${l}</button>`).join("")}</div>
-    <div class="fgroup"><div class="field"><span class="tx"><span class="a">Только по приглашению</span><span class="b">Не покажем в ленте и на карте</span></span><button class="switch" role="switch" aria-checked="${d.invite}" aria-label="Только по приглашению" data-cinv></button></div></div>
+    <div class="fgroup"><div class="field"><span class="tx"><span class="a">Только по приглашению</span><span class="b">Не покажем в городе и на карте</span></span><button class="switch" role="switch" aria-checked="${d.invite}" aria-label="Только по приглашению" data-cinv></button></div></div>
     <button class="btn btn-primary btn-block" id="c-go" data-act="publish">Позвать компанию</button>`;
   fillCreateVals(); setGo(); openSheet("#create");
 }
@@ -311,8 +268,11 @@ function publish() {
   const d = S.draft; if (d.title.trim().length < 2) { toast("Напиши название встречи", "info"); return; }
   const dates = { today: "15 декабря", tomorrow: "16 декабря", weekend: "19 декабря" };
   const [h, mi] = d.time.split(":"); const end = `${String((+h + 2) % 24).padStart(2, "0")}:${mi}`;
-  S.created.unshift({ id: "c" + Date.now(), type: "meetup", host: "me", cat: d.cat, title: d.title.trim(), day: d.day, date: dates[d.day], s: d.time, e: end, district: d.district, point: d.point.trim() || "Точка сбора уточняется", seats: d.seats, going: [], confirm: true, who: d.who, price: "Бесплатно", pin: [380 + Math.round(Math.random() * 120), 420 + Math.round(Math.random() * 160)], desc: "Ты собираешь эту встречу. Отправь ссылку друзьям в Instagram или WhatsApp, и они смогут откликнуться." });
+  const r = SVC.createMeeting("me", { id: "c" + Date.now(), type: "meetup", cat: d.cat, title: d.title.trim(), day: d.day, date: dates[d.day], s: d.time, e: end, district: d.district, point: d.point.trim() || "Точка сбора уточняется", capacity: d.capacity, approvalRequired: d.approval, visibility: d.visibility, photoUrl: d.photo || null, who: d.who, price: "Бесплатно", pin: [380 + Math.round(Math.random() * 120), 420 + Math.round(Math.random() * 160)], desc: "Ты собираешь эту встречу. Отправь ссылку друзьям в Instagram или WhatsApp, и они смогут откликнуться." });
+  if (!r.ok) { toast(r.message, "info"); return; }
+  S.created.unshift(r.meeting);
   closeSheets(); S.seg = "host"; while (S.stack.length) pop(); renderAll(); setTab("plans"); toast("Встреча опубликована. Позови друзей", "sparkle");
+  if (d.approval) simulateRequest(r.meeting.id);
 }
 function openShare(title, sub) { $("#shTitle").textContent = title; $("#shSub").textContent = sub; openSheet("#share"); }
 
@@ -409,18 +369,16 @@ document.addEventListener("click", (e) => {
   if (d.when) { S.f.when = S.f.when === d.when ? "any" : d.when; renderAll(); return; }
   if (d.pin) { S.map.sel = d.pin; S.map.open = false; renderMap(); const c = $(".mini.sel"); c && c.scrollIntoView({ inline: "center", block: "nearest" }); return; }
   if (d.pseg) { S.seg = d.pseg; renderPlans(); return; }
-  if (d.fseg) { S.fseg = d.fseg; renderFeed(); return; }
-  if (d.follow) { S.follow.has(d.follow) ? S.follow.delete(d.follow) : S.follow.add(d.follow); renderAll(); return; }
-  if (d.pf) { S.pf = d.pf; renderFeed(); return; }
-  if (d.pfgo) { S.fseg = "people"; S.pf = d.pfgo; S.pq = ""; renderFeed(); return; }
-  if (d.like) { S.liked.has(d.like) ? S.liked.delete(d.like) : S.liked.add(d.like); renderFeed(); return; }
-  if (d.want) { const p = POSTS.find((x) => x.id === d.want); if (p.m) push("m:" + p.m); else openCreate({ cat: p.cat, title: "Идём: " + p.label.split(" · ")[0] }); return; }
+  if (d.follow) { if (S.follow.has(d.follow)) { S.follow.delete(d.follow); SVC.unfollow("me", d.follow); } else { S.follow.add(d.follow); SVC.follow("me", d.follow); } renderAll(); return; }
+  if (d.pf) { S.pf = d.pf; renderFriends(); return; }
   if (d.share !== undefined) { const m = d.share && M(d.share); openShare(m ? "Позвать друзей" : "Поделиться", m ? m.title : "Профиль в «Ты с нами?»"); return; }
   if (d.save) { t.classList.toggle("on"); toast("Сохранено в избранное", "heart"); return; }
-  if (d.leave) { S.sheetFor = d.leave; openSheet("#confirm"); return; }
+  if (d.leave) { openLeave(d.leave); return; }
   if (d.recap) { S.recapOf = d.recap; renderStory(); $("#recap").classList.add("open"); $("#dock").classList.add("away"); $(".statusbar").classList.add("light"); return; }
   if (d.theme) { S.theme = d.theme; renderStory(); return; }
-  if (d.nreq) { const [id, a] = d.nreq.split(":"); const n = S.notifs.find((x) => x.id === id), m = M(n.m); n.state = "done"; n.state2 = a; n.unread = false; if (a === "yes") { m.going.push(n.who); toast(`${who(n.who).name} в твоей компании`); } else toast("Заявка отклонена", "x"); renderAll(); return; }
+  if (d.nreq) { const [id, a] = d.nreq.split(":"); const n = S.notifs.find((x) => x.id === id); const r = a === "yes" ? SVC.accept("me", n.m, n.who) : SVC.decline("me", n.m, n.who); n.unread = false;
+    if (!r.ok) toast(r.message, "info"); else if (a === "no") toast("Заявка отклонена", "x"); else toast(r.status === "going" ? `${who(n.who).name} в твоей компании` : "Мест нет. Человек в очереди", r.status === "going" ? "check" : "clock");
+    renderAll(); return; }
   /* filters */
   if (d.fwhen) { S.f.when = S.f.when === d.fwhen ? "any" : d.fwhen; refreshFilters(); return; }
   if (d.fdist) { if (d.fdist === "Весь город") S.f.districts.clear(); else S.f.districts.has(d.fdist) ? S.f.districts.delete(d.fdist) : S.f.districts.add(d.fdist); refreshFilters(); return; }
@@ -431,11 +389,11 @@ document.addEventListener("click", (e) => {
   if (d.cday) { S.draft.day = d.cday; $$("[data-cday]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.cday === d.cday)); fillCreateVals(); return; }
   if (d.cdist) { S.draft.district = d.cdist; $$("[data-cdist]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.cdist === d.cdist)); fillCreateVals(); return; }
   if (d.cwho) { S.draft.who = d.cwho; $$("[data-cwho]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.cwho === d.cwho)); return; }
-  if (d.cstep) { S.draft.seats = Math.min(20, Math.max(1, S.draft.seats + Number(d.cstep))); $("#c-seats").textContent = S.draft.seats; return; }
+  if (d.cstep) { S.draft.capacity = Math.min(Svc.MAX_CAP, Math.max(Svc.MIN_CAP, S.draft.capacity + Number(d.cstep))); $("#c-seats").textContent = S.draft.capacity; return; }
   if (d.cexp) { const p = $("#p-" + d.cexp); p.hidden = !p.hidden; return; }
   if (t.hasAttribute("data-cinv")) { S.draft.invite = !S.draft.invite; t.setAttribute("aria-checked", S.draft.invite); return; }
   if (d.target) { closeSheets(); toast(d.target); return; }
-  if (t.hasAttribute("data-doleave")) { const id = S.sheetFor; S.inn.delete(id); S.pend.delete(id); closeSheets(); renderAll(); toast("Участие отменено", "x"); return; }
+  if (t.hasAttribute("data-doleave")) { const id = S.sheetFor, r = SVC.leave("me", id); closeSheets(); renderAll(); toast(r.ok ? (r.was === "going" ? "Участие отменено" : r.was === "waitlisted" ? "Ты вышел из очереди" : "Заявка отозвана") : r.message, r.ok ? "x" : "info"); return; }
   if (t.hasAttribute("data-sheetclose")) { closeSheets(); return; }
   switch (d.act) {
     case "enter": $("#welcome").classList.add("gone"); return;
@@ -459,11 +417,11 @@ document.addEventListener("click", (e) => {
     case "sharerecap": openShare("Поделиться Recap", "Weekend #01 · Завтрак с компанией"); return;
     case "savepic": toast("Сохранено в Фото (демо)", "download-simple"); return;
     case "city-pick": toast("Сейчас доступен только Алматы", "map-pin"); return;
-    case "settings": case "edit": case "comments": toast("Этот экран пока не нарисован", "info"); return;
+    case "settings": case "edit": toast("Этот экран пока не нарисован", "info"); return;
   }
 });
 document.addEventListener("input", (e) => {
-  if (e.target.id === "pq") { S.pq = e.target.value; const pos = e.target.selectionStart; renderFeed(); const q = $("#pq"); q.focus(); q.setSelectionRange(pos, pos); return; }
+  if (e.target.id === "pq") { S.pq = e.target.value; const pos = e.target.selectionStart; renderFriends(); const q = $("#pq"); q.focus(); q.setSelectionRange(pos, pos); return; }
   if (e.target.id === "q") { S.f.q = e.target.value; const pos = e.target.selectionStart; renderMap(); const q = $("#q"); q.focus(); q.setSelectionRange(pos, pos); return; }
   const f = e.target.dataset.f; if (!f) return;
   S.draft[f] = e.target.value;
@@ -473,7 +431,7 @@ document.addEventListener("keydown", (e) => {
   if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-open][role=button]")) { e.preventDefault(); push("m:" + e.target.dataset.open); return; }
   if (e.key === "Escape") { if ($(".sheet.open")) closeSheets(); else if ($("#recap").classList.contains("open")) $("#recap").classList.remove("open"); else pop(); }
 });
-["city", "plans", "feed"].forEach((id) => { const el = $("#" + id); el.addEventListener("scroll", () => { const b = $(".appbar", el); b && b.classList.toggle("scrolled", el.scrollTop > 20); }, { passive: true }); });
+["city", "plans", "friends"].forEach((id) => { const el = $("#" + id); el.addEventListener("scroll", () => { const b = $(".appbar", el); b && b.classList.toggle("scrolled", el.scrollTop > 20); }, { passive: true }); });
 ["profile", "notifs", "detail"].forEach((id) => { const el = $("#" + id); el.addEventListener("scroll", () => { const b = $(".navbar", el); b && b.classList.toggle("scrolled", el.scrollTop > 20); }, { passive: true }); });
 
 /* edge-swipe back and sheet drag */
@@ -497,20 +455,19 @@ document.addEventListener("keydown", (e) => {
 /* ---------- boot ---------- */
 const _sc = new URLSearchParams(location.search).get("scheme"); if (_sc) document.documentElement.dataset.scheme = _sc; /* review aid */
 if (new URLSearchParams(location.search).has("still")) { const st = document.createElement("style"); st.textContent = "*,*::before,*::after{transition:none!important;animation:none!important}"; document.head.appendChild(st); }
-renderAll(); setTab("city");
-/* deep links: #/city #/map #/plans #/feed #/profile #/notifs #/m/m1 #/create #/filters #/recap #/share #/welcome */
+setTab("city"); /* first render happens in v4.js / v5.js once every render function exists */
+/* deep links: #/city #/map #/plans #/friends #/profile #/notifs #/m/m1 #/create #/filters #/recap #/share #/welcome */
 (function route() {
   const [, a, b] = location.hash.split("/");
   if (a !== "welcome") $("#welcome").classList.add("gone");
   if (!a) return;
-  if (["city", "map", "plans", "feed"].includes(a)) setTab(a);
+  if (["city", "map", "plans", "friends"].includes(a)) setTab(a);
   if (a === "profile" || a === "notifs") push(a);
   if (a === "m" && M(b)) push("m:" + b);
   if (a === "create") openCreate();
   if (a === "filters") openFilters();
   if (a === "recap") { S.recapOf = "m10"; if (b) S.theme = b; renderStory(); $("#recap").classList.add("open"); $("#dock").classList.add("away"); $(".statusbar").classList.add("light"); }
   if (a === "share") openShare("Позвать друзей", "На прогулку со шпицем");
-  if (a === "people") { S.fseg = "people"; renderFeed(); setTab("feed"); }
-  if (a === "people") { S.fseg = "people"; renderFeed(); setTab("feed"); }
+  if (a === "people") setTab("friends");
   if (a === "archive") { S.seg = "arch"; renderPlans(); setTab("plans"); }
 })();
