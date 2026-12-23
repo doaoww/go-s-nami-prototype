@@ -36,14 +36,20 @@ function hostBlock(m) {
     ${row("Заявки", c.requests, "requests")}${row("Лист ожидания", c.waitlist, "queue")}</div>`;
 }
 function renderDetail(id) {
+  const gate = SVC.view("me", id);
+  if (!gate.ok) { /* direct link to a closed meeting (or one that does not exist) */
+    $("#detail").innerHTML = `<div class="dv-gone"><button class="nt-back" data-act="back" aria-label="Назад">${di("back", 24)}</button>
+      <div class="dv-gone-b"><span class="dv-gone-i">${di("lock", 28, 1.8)}</span><h1>${gate.message}</h1><p>Она закрыта для тебя или её больше нет.</p><button class="btn btn-primary" data-act="tocity">Смотреть встречи в городе</button></div></div>`;
+    $("#cta").innerHTML = ""; return;
+  }
   const m = M(id), st = status(m), c = SVC.counts(m.id), g = goingList(m), host = who(m.host);
   const reveal = st === "in" || st === "host", dl = dayLabel(m);
   $("#detail").innerHTML = `<div class="dv-hero">${imgOf(m)}<i class="vc-top"></i>
       <div class="dv-top"><button class="dv-ib" data-act="back" aria-label="Назад">${di("back", 24)}</button><span class="grow"></span><button class="dv-ib" data-share="${m.id}" aria-label="Поделиться">${di("share", 24)}</button><button class="dv-ib" data-save="${m.id}" aria-label="В избранное">${di("heart", 24)}</button></div>
-      <span class="dv-cat">${di(CATI[m.cat], 20)}${esc(CAT[m.cat].name)}</span></div>
+      <span class="dv-cat">${di(CATI[m.cat], 20)}${esc(CAT[m.cat].name)}</span>${m.visibility === "friends" ? `<span class="dv-vis">${di("lock", 16, 2)}Для друзей</span>` : ""}</div>
     <main class="dv-main">
       <h1>${esc(m.title)}</h1>
-      <div class="dv-host"><span class="dv-hav" style="background:${host.tone}">${esc(host.name[0])}</span><div><b>${esc(host.name)}</b><span>${m.type === "event" ? "Подборка выходных" : "Организатор · 12 встреч"}${m.visibility === "friends" ? " · для друзей" : ""}</span></div>${m.host !== "me" && m.host !== "drop" ? `<button class="dv-fol ${S.follow.has(m.host) ? "" : "pri"}" data-follow="${m.host}">${S.follow.has(m.host) ? "Вы подписаны" : "Подписаться"}</button>` : ""}</div>
+      <div class="dv-host"><span class="dv-hav" style="background:${host.tone}">${esc(host.name[0])}</span><div><b>${esc(host.name)}</b><span>${m.type === "event" ? "Подборка выходных" : "Организатор · 12 встреч"}</span></div>${m.host !== "me" && m.host !== "drop" ? `<button class="dv-fol ${S.follow.has(m.host) ? "" : "pri"}" data-follow="${m.host}">${S.follow.has(m.host) ? "Вы подписаны" : "Подписаться"}</button>` : ""}</div>
       <div class="dv-info">
         <div><span class="dv-i">${di("clock", 22)}</span><div><b>${dl === "Сегодня" || dl === "Завтра" ? dl + ", " : ""}${m.date}</b><small>${m.s} — ${m.e}</small></div></div>
         <div><span class="dv-i">${di(reveal ? "pin" : "lock", 22)}</span><div><b>${reveal ? esc(m.point) : m.district + " район"}</b><small>${reveal ? m.district + " район" : "Точка сбора откроется после отклика"}</small></div></div>
@@ -51,7 +57,7 @@ function renderDetail(id) {
       </div>
       ${st === "host" ? hostBlock(m) : ""}
       <div class="dv-about"><h2>О встрече</h2><p>${esc(m.desc)}</p></div>
-      <div class="dv-links">${st === "in" ? `<button data-act="chat">Чат встречи</button>` : ""}<button data-act="report" style="color:#6B4A68">Пожаловаться</button></div>
+      <div class="dv-links">${st === "in" ? `<button data-act="chat">Чат встречи</button>` : ""}${st === "host" && m.day !== "past" ? `<button data-edit="${m.id}">Редактировать</button>` : ""}<button data-act="report" style="color:#6B4A68">Пожаловаться</button></div>
       <div style="height:${st === "host" ? 110 : 190}px"></div></main>`;
   $("#cta").innerHTML = st === "host"
     ? `<button class="btn btn-primary btn-block" data-manage="${m.id}:${c.requests ? "requests" : "going"}">Управлять участниками</button>`
@@ -65,51 +71,129 @@ function openLeave(id) {
   S.sheetFor = id; $("#cfT").textContent = T[0]; $("#cfP").textContent = T[1]; $("#cfGo").textContent = T[2]; $("#cfNo").textContent = T[3]; openSheet("#confirm");
 }
 
-/* ---------- create a meeting (board 18) ---------- */
-function photoBlock(d) {
-  const pick = (label, cap) => `<label class="ph-b">${label}<input type="file" accept="image/*" ${cap ? 'capture="environment"' : ""} hidden data-cfile></label>`;
-  return d.photo
-    ? `<div class="ph-prev"><img src="${esc(d.photo)}" alt="Фото места"><div class="ph-act">${pick("Заменить")}<button data-cphoto="remove">Убрать</button></div></div>`
-    : `<div class="ph-empty"><span class="ph-ic">${di("camera", 24)}</span><b>Добавить фото</b><small>Без фото покажем иллюстрацию занятия</small><div class="ph-btns">${pick("Камера", true)}${pick("Галерея")}</div></div>`;
+/* ---------- meeting photo (boards 18, 18б) ---------- */
+/* A "holder" is any object with a .photo: the new-meeting draft (S.draft) or the edit form (S.edit).
+   photo = null | { status: "preparing" | "uploading" | "ready" | "error", preview, url, id, blob, error, old, token } */
+const HOLDERS = { draft: { get: () => S.draft, box: "#c-photo", after: () => setGo() }, edit: { get: () => S.edit, box: "#e-photo", after: () => setEditGo() } };
+let PH_SEQ = 0, PH_TARGET = "draft";
+const phBusy = (h) => !!h && !!h.photo && (h.photo.status === "preparing" || h.photo.status === "uploading");
+const photoUrlOf = (h) => (h && h.photo && h.photo.status === "ready" ? h.photo.url : null);
+const photoIdOf = (h) => (h && h.photo && h.photo.status === "ready" ? h.photo.id || null : null);
+function photoBlock(h, name) {
+  const p = h.photo;
+  if (!p) return `<button class="ph-empty" data-phopen="${name}"><span class="ph-ic">${di("camera", 24)}</span><b>Добавить фото</b><small>Необязательно. Без фото покажем иллюстрацию занятия</small></button>`;
+  const img = p.preview || p.url, busy = p.status === "preparing" || p.status === "uploading";
+  const cover = `<div class="ph-prev">${img ? `<img src="${esc(img)}" alt="Фото места">` : ""}`;
+  if (busy) return `${cover}<div class="ph-ov"><i class="ph-spin" role="progressbar" aria-label="Загрузка"></i><span>${p.status === "preparing" ? "Готовим фото…" : "Загружаем фото…"}</span></div></div>`;
+  if (p.status === "error") return `${cover}<div class="ph-ov err"><span>${esc(p.error)}</span><div class="ph-eb"><button data-phretry="${name}">Повторить</button><button data-phremove="${name}">Убрать</button></div></div></div>`;
+  return `${cover}<i class="ph-grad"></i><button class="ph-rb" style="right:60px" data-phopen="${name}" aria-label="Заменить фото">${di("pencil", 22, 2)}</button><button class="ph-rb" data-phremove="${name}" aria-label="Убрать фото">${di("close", 22, 2)}</button></div>
+    <div class="ph-cap"><span class="ph-th"><img src="${esc(img)}" alt=""></span><span>Так фото будет выглядеть в карточке</span></div>`;
 }
-const VIS_NOTE = { friends: "Увидят только твои друзья: те, на кого ты подписан и кто подписан на тебя. В «Городе», на «Карте» и в поиске встречи не будет.", public: "Встречу увидят все: в «Городе», на «Карте» и в поиске." };
+function drawPhoto(name) { const c = HOLDERS[name], box = $(c.box); if (box) box.innerHTML = photoBlock(c.get(), name); c.after(); }
+async function uploadBlob(name, blob, preview, token) {
+  const h = HOLDERS[name].get();
+  try {
+    const up = await Photos.store.upload(blob);
+    if (!h.photo || h.photo.token !== token) { Photos.store.remove(up.id); return; } /* removed or replaced while uploading */
+    const old = h.photo.old; h.photo = { status: "ready", url: up.url, id: up.id, preview };
+    if (old && old.id && name === "draft") Photos.store.remove(old.id); /* «Заменить»: the old file goes only after the new one is up (in the edit form: on «Сохранить») */
+  } catch (e) {
+    if (h.photo && h.photo.token === token) h.photo = Object.assign({}, h.photo, { status: "error", error: e.message || "Не получилось загрузить фото" });
+  }
+  drawPhoto(name);
+}
+async function pickPhoto(name, file) {
+  const h = HOLDERS[name].get(), prev = h.photo && h.photo.status === "ready" ? h.photo : (h.photo && h.photo.old) || null, before = h.photo;
+  const token = ++PH_SEQ;
+  h.photo = { status: "preparing", token, old: prev }; drawPhoto(name);
+  let r;
+  try { r = await Photos.prepare(file); }
+  catch (e) { h.photo = before; drawPhoto(name); toast(e.message || "Не удалось открыть фото", "info"); return; } /* bad file: nothing changes */
+  const preview = URL.createObjectURL(r.blob);
+  h.photo = { status: "uploading", token, old: prev, blob: r.blob, preview }; drawPhoto(name);
+  uploadBlob(name, r.blob, preview, token);
+}
+function retryPhoto(name) { const h = HOLDERS[name].get(), p = h.photo; if (!p || !p.blob) return; const token = ++PH_SEQ; h.photo = Object.assign({}, p, { status: "uploading", token }); drawPhoto(name); uploadBlob(name, p.blob, p.preview, token); }
+function removePhoto(name) {
+  const h = HOLDERS[name].get(), p = h.photo; h.photo = null; ++PH_SEQ; /* a late upload result is dropped */
+  if (p) { const keep = name === "edit" ? h.keepId : null; if (p.id && p.id !== keep) Photos.store.remove(p.id); if (name === "draft" && p.old && p.old.id) Photos.store.remove(p.old.id); }
+  drawPhoto(name);
+}
+/* files uploaded for a form that was thrown away must not stay in the storage */
+function discardPhoto(h, keepId) { const p = h && h.photo; if (!p) return; ++PH_SEQ; if (p.id && p.id !== keepId) Photos.store.remove(p.id); h.photo = null; }
+const __closeSheets = closeSheets;
+closeSheets = function () {
+  if ($("#create").classList.contains("open") && S.draft && !S.draft.published) discardPhoto(S.draft);
+  if ($("#edit").classList.contains("open") && S.edit) discardPhoto(S.edit, S.edit.keepId);
+  closeSrc(); __closeSheets();
+};
+function openSrc(name) { PH_TARGET = name; $("#src").classList.add("open"); }
+function closeSrc() { const s = $("#src"); s.classList.remove("open"); s.style.transform = ""; }
+async function takePhoto() {
+  if (!S.camOk) {
+    try { await Photos.requestCamera(); } catch (e) { closeSrc(); toast(e.message, "info"); return; }
+    if (navigator.userActivation && !navigator.userActivation.isActive) { S.camOk = true; toast("Доступ к камере разрешён. Нажми «Сделать фото» ещё раз", "camera"); return; }
+  }
+  $("#ph-cam").click();
+}
+
+/* ---------- create a meeting (board 18) ---------- */
+const VIS_NOTE = { friends: "Увидят только твои друзья", public: "Встречу увидят все в Городе и на карте" };
+const visSeg = (cur) => [["friends", "Для друзей", "lock"], ["public", "Для всех", "globe"]].map(([v, l, i]) => `<button data-cvis="${v}" aria-pressed="${cur === v}">${di(i, 18, 2)}${l}</button>`).join("");
 function openCreate(pre = {}) {
+  if (S.draft && !S.draft.published) discardPhoto(S.draft);
   S.draft = { cat: "dog", title: "", day: "today", time: "18:00", district: "Бостандыкский", point: "", capacity: 8, approval: false, visibility: "public", photo: null, who: "all", invite: false, open: "", ...pre };
   const d = S.draft;
   $("#cbody").innerHTML = `<h1 class="c-h1">Куда зовёшь?</h1>
-    <div class="chips c-cats">${CATS.map((c) => `<button class="chip accent" data-ccat="${c.id}" aria-pressed="${d.cat === c.id}">${di(CATI[c.id], 20)}${c.name}</button>`).join("")}</div>
+    <div class="flabel" style="margin-top:0">Фото места</div><div id="c-photo">${photoBlock(d, "draft")}</div>
     <label class="field input c-name"><small>Название</small><span class="row"><input id="c-title" data-f="title" type="text" maxlength="60" value="${esc(d.title)}" placeholder="Например, на прогулку со шпицем" autocomplete="off"><span class="cnt" id="c-cnt">${d.title.length}/60</span></span></label>
+    <div class="chips c-cats">${CATS.map((c) => `<button class="chip accent" data-ccat="${c.id}" aria-pressed="${d.cat === c.id}">${di(CATI[c.id], 20)}${c.name}</button>`).join("")}</div>
     <div class="fgroup">
-      <button class="field" data-cexp="when"><span class="tx"><span class="a">Когда</span></span><span class="val" id="v-when"></span>${di("chevr", 20, 2)}</button>
+      <button class="field" data-cexp="when"><span class="tx"><span class="a">Дата и время</span></span><span class="val" id="v-when"></span>${di("chevr", 20, 2)}</button>
       <div class="panel" id="p-when" hidden><div class="seg">${[["today", "Сегодня"], ["tomorrow", "Завтра"], ["weekend", "Выходные"]].map(([v, l]) => `<button data-cday="${v}" aria-pressed="${d.day === v}">${l}</button>`).join("")}</div><input class="timein" id="c-time" data-f="time" type="time" value="${d.time}" aria-label="Время"></div>
-      <button class="field" data-cexp="dist"><span class="tx"><span class="a">Район</span></span><span class="val" id="v-dist"></span>${di("chevr", 20, 2)}</button>
-      <div class="panel" id="p-dist" hidden><div class="chips wrap">${DISTRICTS.slice(1).map((x) => `<button class="chip" data-cdist="${x}" aria-pressed="${d.district === x}">${x}</button>`).join("")}</div></div>
-      <button class="field" data-cexp="point"><span class="tx"><span class="a">Точка сбора</span><span class="b">Видна только принятым</span></span><span class="val" id="v-point"></span>${di("chevr", 20, 2)}</button>
-      <div class="panel" id="p-point" hidden><label class="field input" style="padding:0;border:0"><input id="c-point" data-f="point" type="text" value="${esc(d.point)}" placeholder="Адрес или название места" autocomplete="off"></label></div>
-      <div class="field"><span class="tx"><span class="a">Количество мест</span><span class="b">Всего, включая тебя</span></span><span class="stepper"><button data-cstep="-1" aria-label="Меньше мест">${di("minus", 24)}</button><output id="c-seats">${d.capacity}</output><button data-cstep="1" aria-label="Больше мест">${di("plus", 24)}</button></span></div>
-      <div class="field"><span class="tx"><span class="a">Подтверждать участников</span><span class="b">Люди отправят заявку, а ты выберешь, кто идёт</span></span><button class="switch" role="switch" aria-checked="${d.approval}" aria-label="Подтверждать участников" data-capprov></button></div></div>
-    <div class="flabel">Фото места · необязательно</div><div id="c-photo">${photoBlock(d)}</div>
-    <div class="flabel">Кто увидит встречу</div><div class="seg" role="group" style="margin-bottom:8px">${[["friends", "Для друзей"], ["public", "Для всех"]].map(([v, l]) => `<button data-cvis="${v}" aria-pressed="${d.visibility === v}">${l}</button>`).join("")}</div>
+      <button class="field" data-cexp="dist"><span class="tx"><span class="a">Место</span><span class="b">Точку видят принятые</span></span><span class="val" id="v-dist"></span>${di("chevr", 20, 2)}</button>
+      <div class="panel" id="p-dist" hidden><div class="chips wrap">${DISTRICTS.slice(1).map((x) => `<button class="chip" data-cdist="${x}" aria-pressed="${d.district === x}">${x}</button>`).join("")}</div>
+        <label class="field input" style="padding:8px 0 0;border:0"><input id="c-point" data-f="point" type="text" value="${esc(d.point)}" placeholder="Адрес или название места" autocomplete="off"></label></div>
+      <div class="field"><span class="tx"><span class="a">Количество мест</span><span class="b">Всего, включая тебя</span></span><span class="stepper"><button data-cstep="-1" aria-label="Меньше мест">${di("minus", 24)}</button><output id="c-seats">${d.capacity}</output><button data-cstep="1" aria-label="Больше мест">${di("plus", 24)}</button></span></div></div>
+    <div class="flabel">Кто увидит встречу</div><div class="seg vis" role="group">${visSeg(d.visibility)}</div>
     <p class="c-note" id="c-vnote">${VIS_NOTE[d.visibility]}</p>
-    <div class="flabel">Кого зовёшь</div><div class="seg" style="margin-bottom:8px">${[["all", "Всех"], ["m", "Мужчин"], ["f", "Женщин"]].map(([v, l]) => `<button data-cwho="${v}" aria-pressed="${d.who === v}">${l}</button>`).join("")}</div>
-    <div class="fgroup"><div class="field" style="min-height:64px;border:0"><span class="tx"><span class="a">Только по приглашению</span><span class="b">Не покажем в городе и на карте</span></span><button class="switch" role="switch" aria-checked="${d.invite}" aria-label="Только по приглашению" data-cinv></button></div></div>
-    <button class="btn btn-primary btn-block" id="c-go" data-act="publish">Позвать компанию</button>`;
+    <div class="field" style="border:0"><span class="tx"><span class="a">Подтверждать участников</span><span class="b">Люди отправят заявку, а ты выберешь, кто идёт</span></span><button class="switch" role="switch" aria-checked="${d.approval}" aria-label="Подтверждать участников" data-capprov></button></div>
+    <button class="btn btn-primary btn-block" id="c-go" data-act="publish">Создать встречу</button>`;
   fillCreateVals(); setGo(); openSheet("#create");
 }
-/* 16:9 centre crop, max 1280 px wide, JPEG: small enough to store and upload */
-function compressImage(file, w = 1280, q = 0.8) {
-  return new Promise((res, rej) => {
-    const url = URL.createObjectURL(file), img = new Image();
-    img.onload = () => {
-      const h = Math.round((w * 9) / 16), k = Math.max(w / img.width, h / img.height), sw = w / k, sh = h / k;
-      const c = document.createElement("canvas"); c.width = w; c.height = h;
-      c.getContext("2d").drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, w, h);
-      URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg", q));
-    };
-    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("bad image")); };
-    img.src = url;
-  });
+function fillCreateVals() { const d = S.draft; $("#v-when").textContent = `${DAYNAME[d.day]}, ${d.time}`; $("#v-dist").textContent = d.point.trim() ? `${d.district}, ${d.point.trim()}` : d.district; }
+/* the button waits for the photo upload */
+function setGo() {
+  const b = $("#c-go"); if (!b || !S.draft) return;
+  const busy = phBusy(S.draft), ok = S.draft.title.trim().length > 1 && !busy;
+  b.style.opacity = ok || S.draft.title.trim().length > 1 ? 1 : 0.45; b.dataset.ok = ok ? "1" : "";
+  b.classList.toggle("wait", busy); b.setAttribute("aria-busy", busy);
+  b.textContent = busy ? "Загружаем фото…" : "Создать встречу";
 }
+
+/* ---------- edit visibility / photo (organiser) ---------- */
+function openEdit(mid) {
+  const m = M(mid); if (!m || m.host !== "me") return;
+  S.edit = { mid, visibility: m.visibility, keepId: m.photoId || null, photo: m.photoUrl ? { status: "ready", url: m.photoUrl, id: m.photoId || null } : null };
+  const e = S.edit;
+  $("#ebody").innerHTML = `<div class="flabel" style="margin-top:0">Фото места</div><div id="e-photo">${photoBlock(e, "edit")}</div>
+    <div class="flabel">Кто увидит встречу</div><div class="seg vis" role="group">${visSeg(e.visibility).replace(/data-cvis/g, "data-evis")}</div>
+    <p class="c-note" id="e-vnote">${VIS_NOTE[e.visibility]}${m.visibility === "public" ? ". Если сделать встречу закрытой, текущие участники останутся" : ""}</p>
+    <button class="btn btn-primary btn-block" id="e-go" data-esave>Сохранить</button>`;
+  openSheet("#edit"); setEditGo();
+}
+function setEditGo() { const b = $("#e-go"); if (!b || !S.edit) return; const busy = phBusy(S.edit); b.textContent = busy ? "Загружаем фото…" : "Сохранить"; b.classList.toggle("wait", busy); b.setAttribute("aria-busy", busy); }
+function saveEdit() {
+  const e = S.edit, m = M(e.mid);
+  if (phBusy(e)) { toast("Подожди, фото ещё загружается", "info"); return; }
+  if (e.photo && e.photo.status === "error") { toast("Фото не загрузилось: повтори или убери его", "info"); return; }
+  const oldId = m.photoId, newUrl = photoUrlOf(e), r = SVC.updateMeeting("me", e.mid, { visibility: e.visibility, photoUrl: newUrl });
+  if (!r.ok) { toast(r.message, "info"); return; }
+  if (r.replacedPhoto && oldId && oldId !== photoIdOf(e)) Photos.store.remove(oldId); /* the old file is deleted with the change */
+  m.photoId = photoIdOf(e); e.photo = null; e.saved = true;
+  $("#edit").classList.remove("open"); closeSheetsKeep(); renderAll(); toast("Сохранено", "check");
+}
+function closeSheetsKeep() { S.edit = null; __closeSheets(); }
 
 /* ---------- «Участники» (boards 21, 21б-д, 22, 22б) ---------- */
 S.manage = { id: null, tab: "going" };
@@ -235,14 +319,21 @@ document.addEventListener("click", (e) => {
   if (d.madd) { const r = SVC.addFromQueue("me", host, d.madd); if (d.fromsheet) closeSheets(); mgDo(r, `${who(d.madd).name} добавлен${who(d.madd).g === "f" ? "а" : ""} во встречу`); return; }
   /* create sheet */
   if (t.hasAttribute("data-capprov")) { S.draft.approval = !S.draft.approval; t.setAttribute("aria-checked", S.draft.approval); return; }
+  if (d.phopen) { openSrc(d.phopen); return; }
+  if (d.phretry) { retryPhoto(d.phretry); return; }
+  if (d.phremove) { removePhoto(d.phremove); return; }
+  if (t.hasAttribute("data-srcclose")) { closeSrc(); return; }
+  if (t.hasAttribute("data-srccam")) { takePhoto(); return; }
+  if (t.hasAttribute("data-srcgal")) { closeSrc(); $("#ph-gal").click(); return; }
+  if (d.edit) { openEdit(d.edit); return; }
+  if (t.hasAttribute("data-esave")) { saveEdit(); return; }
+  if (d.evis) { S.edit.visibility = d.evis; $$("[data-evis]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.evis === d.evis)); $("#e-vnote").textContent = VIS_NOTE[d.evis]; return; }
   if (d.cvis) { S.draft.visibility = d.cvis; $$("[data-cvis]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.cvis === d.cvis)); $("#c-vnote").textContent = VIS_NOTE[d.cvis]; return; }
-  if (d.cphoto === "remove") { S.draft.photo = null; $("#c-photo").innerHTML = photoBlock(S.draft); return; }
 });
-document.addEventListener("change", async (e) => {
-  if (!e.target.matches("[data-cfile]")) return;
-  const f = e.target.files && e.target.files[0]; if (!f) return;
-  try { S.draft.photo = await compressImage(f); $("#c-photo").innerHTML = photoBlock(S.draft); }
-  catch { toast("Не удалось открыть фото", "info"); }
+document.addEventListener("change", (e) => {
+  if (!e.target.matches("[data-pfile]")) return;
+  const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
+  closeSrc(); pickPhoto(PH_TARGET, f);
 });
 (function route3() {
   const [, a, b] = location.hash.split("/");

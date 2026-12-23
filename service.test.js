@@ -192,3 +192,38 @@ test("one participation per (meeting, user)", () => {
   s.join("a", "m"); s.join("a", "m");
   assert.equal([...s.ids("m", "requested"), ...s.ids("m", "going")].filter((u) => u === "a").length, 1);
 });
+
+test("view / listFor: a friends-only meeting is «unavailable» for strangers, in lists and by direct link", () => {
+  const s = setup({ visibility: "friends" });
+  s.seedMeeting({ id: "pub", host: "org", capacity: 4, visibility: "public" });
+  s.follow("org", "f"); s.follow("f", "org");
+  assert.equal(s.view("stranger", "m").code, "unavailable");
+  assert.equal(s.view("stranger", "nope").code, "unavailable");
+  assert.equal(s.view("stranger", "m").message, "Встреча недоступна");
+  assert.equal(s.view("f", "m").ok, true);
+  assert.equal(s.view("org", "m").role, "host");
+  assert.deepEqual(s.listFor("stranger").map((m) => m.id), ["pub"]);
+  assert.deepEqual(s.listFor("f").map((m) => m.id).sort(), ["m", "pub"]);
+});
+
+test("updateMeeting: only the organiser; closing a meeting keeps current participants", () => {
+  const s = setup({ capacity: 4 });
+  s.join("a", "m");
+  assert.equal(s.updateMeeting("a", "m", { visibility: "friends" }).code, "forbidden");
+  assert.equal(s.updateMeeting("org", "m", { visibility: "secret" }).code, "bad_request");
+  const r = s.updateMeeting("org", "m", { visibility: "friends", photoUrl: "u1" });
+  assert.equal(r.ok, true);
+  assert.equal(s.view("a", "m").ok, true, "participant still sees it");
+  assert.equal(s.view("stranger", "m").code, "unavailable");
+  assert.equal(st(s, "a"), "going");
+  const r2 = s.updateMeeting("org", "m", { photoUrl: "u2" });
+  assert.equal(r2.replacedPhoto, "u1");
+  assert.equal(s.updateMeeting("org", "m", { photoUrl: null }).meeting.photoUrl, null);
+});
+
+test("photoUrl is nullable and visibility defaults to public", () => {
+  const s = createService({ now: () => (t += 1) });
+  const r = s.createMeeting("me", { id: "x", capacity: 4 });
+  assert.equal(r.meeting.photoUrl, null);
+  assert.equal(r.meeting.visibility, "public");
+});

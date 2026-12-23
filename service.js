@@ -126,6 +126,28 @@
     }
     const onNotify = (fn) => { listeners.push(fn); };
 
+    /* ---- access to a meeting: the single gate for screens opened by a direct link ---- */
+    function view(actor, mid) {
+      const m = meetings.get(mid);
+      if (!m || !canView(actor, mid)) return fail("unavailable", "Встреча недоступна");
+      return ok({ meeting: m, counts: counts(mid), role: actor === m.host ? "host" : get(mid, actor) ? "participant" : "guest" });
+    }
+    /* every list (Город, Карта, поиск) must go through this: a closed meeting never reaches a stranger */
+    const listFor = (viewer, pred) => [...meetings.values()].filter((m) => canView(viewer, m.id) && (!pred || pred(m)));
+    /* organiser edits visibility / photo. Participants keep their access when a meeting becomes friends-only. */
+    function updateMeeting(actor, mid, patch) {
+      return tx(() => {
+        const h = asHost(actor, mid); if (!h.ok) return h;
+        const next = Object.assign({}, h.m);
+        if ("visibility" in patch) next.visibility = patch.visibility;
+        if ("photoUrl" in patch) next.photoUrl = patch.photoUrl || null;
+        const v = validate(next); if (!v.ok) return v;
+        const old = h.m.photoUrl;
+        h.m.visibility = next.visibility; h.m.photoUrl = next.photoUrl;
+        return ok({ meeting: h.m, replacedPhoto: old && old !== next.photoUrl ? old : null });
+      });
+    }
+
     /* ---- guest actions ---- */
     function visibleMeeting(actor, mid) {
       const m = meetings.get(mid);
@@ -208,7 +230,7 @@
     /* TODO «Вернуть»: removed/declined -> (requested|waitlisted|going). Not in the design yet, so no API for it. */
 
     return { STATUSES, tx, meeting, meetings: () => [...meetings.values()], seedMeeting, seedParticipation, createMeeting,
-      get, statusOf, ids, goingIds, counts, queuePosition, follow, unfollow, follows: follows_, areFriends, canView,
+      get, statusOf, ids, goingIds, counts, queuePosition, follow, unfollow, follows: follows_, areFriends, canView, view, listFor, updateMeeting,
       join, leave, accept, decline, remove, addFromQueue, notifications: () => notifications, onNotify, notify };
   }
   const api = { createService, MIN_CAP, MAX_CAP };

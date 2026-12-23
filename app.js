@@ -266,10 +266,13 @@ function fillCreateVals() { const d = S.draft; $("#v-when").textContent = `${DAY
 function setGo() { const ok = S.draft.title.trim().length > 1; const b = $("#c-go"); b.style.opacity = ok ? 1 : 0.45; b.dataset.ok = ok ? "1" : ""; }
 function publish() {
   const d = S.draft; if (d.title.trim().length < 2) { toast("Напиши название встречи", "info"); return; }
+  if (phBusy(d)) { toast("Подожди, фото ещё загружается", "info"); return; }
+  if (d.photo && d.photo.status === "error") { toast("Фото не загрузилось: повтори или убери его", "info"); return; }
   const dates = { today: "15 декабря", tomorrow: "16 декабря", weekend: "19 декабря" };
   const [h, mi] = d.time.split(":"); const end = `${String((+h + 2) % 24).padStart(2, "0")}:${mi}`;
-  const r = SVC.createMeeting("me", { id: "c" + Date.now(), type: "meetup", cat: d.cat, title: d.title.trim(), day: d.day, date: dates[d.day], s: d.time, e: end, district: d.district, point: d.point.trim() || "Точка сбора уточняется", capacity: d.capacity, approvalRequired: d.approval, visibility: d.visibility, photoUrl: d.photo || null, who: d.who, price: "Бесплатно", pin: [380 + Math.round(Math.random() * 120), 420 + Math.round(Math.random() * 160)], desc: "Ты собираешь эту встречу. Отправь ссылку друзьям в Instagram или WhatsApp, и они смогут откликнуться." });
+  const r = SVC.createMeeting("me", { id: "c" + Date.now(), type: "meetup", cat: d.cat, title: d.title.trim(), day: d.day, date: dates[d.day], s: d.time, e: end, district: d.district, point: d.point.trim() || "Точка сбора уточняется", capacity: d.capacity, approvalRequired: d.approval, visibility: d.visibility, photoUrl: photoUrlOf(d), who: d.who, price: "Бесплатно", pin: [380 + Math.round(Math.random() * 120), 420 + Math.round(Math.random() * 160)], desc: "Ты собираешь эту встречу. Отправь ссылку друзьям в Instagram или WhatsApp, и они смогут откликнуться." });
   if (!r.ok) { toast(r.message, "info"); return; }
+  r.meeting.photoId = photoIdOf(d); d.published = true; /* the uploaded file now belongs to the meeting */
   S.created.unshift(r.meeting);
   closeSheets(); S.seg = "host"; while (S.stack.length) pop(); renderAll(); setTab("plans"); toast("Встреча опубликована. Позови друзей", "sparkle");
   if (d.approval) simulateRequest(r.meeting.id);
@@ -370,7 +373,7 @@ document.addEventListener("click", (e) => {
   if (d.pin) { S.map.sel = d.pin; S.map.open = false; renderMap(); const c = $(".mini.sel"); c && c.scrollIntoView({ inline: "center", block: "nearest" }); return; }
   if (d.pseg) { S.seg = d.pseg; renderPlans(); return; }
   if (d.follow) { if (S.follow.has(d.follow)) { S.follow.delete(d.follow); SVC.unfollow("me", d.follow); } else { S.follow.add(d.follow); SVC.follow("me", d.follow); } renderAll(); return; }
-  if (d.pf) { S.pf = d.pf; renderFriends(); return; }
+  if (d.pf) { S.pf = d.pf; renderPeople(); return; }
   if (d.share !== undefined) { const m = d.share && M(d.share); openShare(m ? "Позвать друзей" : "Поделиться", m ? m.title : "Профиль в «Ты с нами?»"); return; }
   if (d.save) { t.classList.toggle("on"); toast("Сохранено в избранное", "heart"); return; }
   if (d.leave) { openLeave(d.leave); return; }
@@ -407,7 +410,7 @@ document.addEventListener("click", (e) => {
     case "freset": S.f = { who: "all", when: "any", districts: new Set(), cats: new Set(), q: "" }; refreshFilters(); renderAll(); return;
     case "maplist": S.map.open = !S.map.open; renderMap(); return;
     case "locate": S.map.x = -195; S.map.y = -110; renderMap(); toast("Ты здесь", "navigation-arrow"); return;
-    case "tocity": setTab("city"); return;
+    case "tocity": while (S.stack.length) pop(); setTab("city"); return;
     case "chat": toast("Откроется чат WhatsApp (демо)", "chat-circle"); return;
     case "report": toast("Жалоба отправлена модераторам (демо)", "flag"); return;
     case "readall": S.notifs.forEach((n) => (n.unread = false)); renderAll(); return;
@@ -421,7 +424,7 @@ document.addEventListener("click", (e) => {
   }
 });
 document.addEventListener("input", (e) => {
-  if (e.target.id === "pq") { S.pq = e.target.value; const pos = e.target.selectionStart; renderFriends(); const q = $("#pq"); q.focus(); q.setSelectionRange(pos, pos); return; }
+  if (e.target.id === "pq") { S.pq = e.target.value; const pos = e.target.selectionStart; renderPeople(); const q = $("#pq"); q.focus(); q.setSelectionRange(pos, pos); return; }
   if (e.target.id === "q") { S.f.q = e.target.value; const pos = e.target.selectionStart; renderMap(); const q = $("#q"); q.focus(); q.setSelectionRange(pos, pos); return; }
   const f = e.target.dataset.f; if (!f) return;
   S.draft[f] = e.target.value;
@@ -431,7 +434,7 @@ document.addEventListener("keydown", (e) => {
   if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-open][role=button]")) { e.preventDefault(); push("m:" + e.target.dataset.open); return; }
   if (e.key === "Escape") { if ($(".sheet.open")) closeSheets(); else if ($("#recap").classList.contains("open")) $("#recap").classList.remove("open"); else pop(); }
 });
-["city", "plans", "friends"].forEach((id) => { const el = $("#" + id); el.addEventListener("scroll", () => { const b = $(".appbar", el); b && b.classList.toggle("scrolled", el.scrollTop > 20); }, { passive: true }); });
+["city", "plans", "friends", "people"].forEach((id) => { const el = $("#" + id); el.addEventListener("scroll", () => { const b = $(".appbar", el); b && b.classList.toggle("scrolled", el.scrollTop > 20); }, { passive: true }); });
 ["profile", "notifs", "detail"].forEach((id) => { const el = $("#" + id); el.addEventListener("scroll", () => { const b = $(".navbar", el); b && b.classList.toggle("scrolled", el.scrollTop > 20); }, { passive: true }); });
 
 /* edge-swipe back and sheet drag */
